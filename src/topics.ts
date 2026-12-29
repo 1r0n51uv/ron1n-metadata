@@ -92,8 +92,8 @@ export function reconcile(rows: Row[], addons: Addon[]): Row[] {
       const key = sourceKey(addon, catalog)
       if (known.has(key)) continue
       known.add(key)
-      const topic = topicOf(catalog)
-      const id = topic?.id ?? slug(`${addon.key}-${catalog.id}`)
+      const topic = catalog.row ? undefined : topicOf(catalog)
+      const id = catalog.row ? catalog.id : (topic?.id ?? slug(`${addon.key}-${catalog.id}`))
       const same = (r: Row) => r.id === id && r.type === catalog.type
       const row = next.find(same) ?? fresh.find(same)
       if (row) row.sources.push({ key, on: true })
@@ -102,7 +102,7 @@ export function reconcile(rows: Row[], addons: Addon[]): Row[] {
           type: catalog.type,
           id,
           name: topic?.name ?? catalog.name,
-          on: topic?.on ?? false,
+          on: catalog.row?.on ?? topic?.on ?? false,
           sources: [{ key, on: true }],
         })
     }

@@ -1,3 +1,4 @@
+import { genreItems, GENRES_BASE } from './genres.js'
 import { mapLimit } from './http.js'
 import type { Store } from './store.js'
 import type { StremioClient } from './stremio.js'
@@ -64,8 +65,11 @@ async function sourceItems(
   catalog: SourceCatalog,
 ): Promise<{ items: RawItem[]; error?: string }> {
   const key = `source:${sourceKey(addon, catalog)}`
+  const own = addon.base === GENRES_BASE
+  // Le categorie si chiedono più lunghe: il filtro delle lingue può togliere molti titoli.
+  const limit = own ? ROW_SIZE : PER_SOURCE
   try {
-    const items = await ctx.stremio.catalog(addon.base, catalog)
+    const items = own ? await genreItems(ctx.tmdb, catalog) : await ctx.stremio.catalog(addon.base, catalog)
     while (catalog.skip && items.length > 0 && items.length < PER_SOURCE) {
       const known = new Set(items.map((i) => i.id))
       const more = await ctx.stremio.catalog(addon.base, catalog, items.length).catch(() => [])
@@ -73,7 +77,7 @@ async function sourceItems(
       if (added.length === 0) break
       items.push(...added)
     }
-    const kept = items.filter((i) => i.type === catalog.type).slice(0, PER_SOURCE)
+    const kept = items.filter((i) => i.type === catalog.type).slice(0, limit)
     if (kept.length > 0) ctx.store.cache(key, kept)
     return { items: kept }
   } catch (error) {

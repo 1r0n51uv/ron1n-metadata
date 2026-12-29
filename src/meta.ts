@@ -1,4 +1,5 @@
 import { arr, HttpError, type Json, num, obj, objs, str } from './http.js'
+import { genreNames } from './genres.js'
 import type { Store } from './store.js'
 import type { StremioClient } from './stremio.js'
 import {
@@ -244,7 +245,7 @@ export class MetaBuilder {
       type === 'movie' ? objs(credits.crew).filter((c) => c.job === 'Director') : objs(o.created_by)
     const fromOthers = (field: string) => others.map((m) => str(m[field])).find(Boolean)
     const imdbRating = fromOthers('imdbRating')
-    const genres = objs(o.genres).map((g) => str(g.name))
+    const genres = genreNames(o.genres)
     const cert = certification(o, type)
     const first = str(o.release_date) || str(o.first_air_date)
     const ended = ['Ended', 'Canceled'].includes(str(o.status))

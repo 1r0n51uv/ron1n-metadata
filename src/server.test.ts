@@ -106,7 +106,7 @@ describe('api', () => {
     const text = await (await fetch(`${base}/api/state`)).text()
     expect(text).not.toContain(CHIAVE)
     const { addons } = JSON.parse(text)
-    expect(addons).toHaveLength(2)
+    expect(addons.map((a: { key: string }) => a.key)).toEqual(['a', 'b.it', 'categorie'])
     expect(addons[1]).toMatchObject({ host: 'b.it', error: 'HTTP 401' })
   })
 

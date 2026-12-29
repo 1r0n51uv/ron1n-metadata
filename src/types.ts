@@ -11,6 +11,8 @@ export interface SourceCatalog {
   skip: boolean
   /** Parametri obbligatori con la prima opzione del manifest, es. `genre=2026`. */
   defaultExtra: string
+  /** Una riga a sé, che non si unisce alle altre per argomento; `on` se parte accesa. */
+  row?: { on: boolean }
 }
 
 export interface AddonManifest {

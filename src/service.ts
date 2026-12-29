@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import type { Config } from './config.js'
+import { genreOptions, genresAddon, isGenreRow } from './genres.js'
 import { type FetchJson, type Json, mapLimit, obj, objs, str } from './http.js'
 import { FRESH_MS, listItem, MetaBuilder } from './meta.js'
 import { Nuvio, type NuvioAddon } from './nuvio.js'
@@ -164,6 +165,8 @@ export class Service {
           error,
         }
       })
+    // Dopo gli altri: le righe nuove si aggiungono in fondo, e prima di collegare Nuvio non ce ne sono.
+    if (this.tmdb.available && this.list.length > 0) this.list.push(genresAddon())
     const before = this.rows()
     const after = reconcile(before, this.activeAddons())
     if (JSON.stringify(after) !== JSON.stringify(before)) this.store.set('rows', after)
@@ -270,7 +273,7 @@ export class Service {
   manifest(): Json {
     return {
       id: ADDON_ID,
-      version: '0.2.2',
+      version: '0.3.0',
       name: 'ron1n Metadata',
       description: 'I cataloghi dei tuoi addon uniti, con schede complete in italiano.',
       resources: ['catalog', { name: 'meta', types: MEDIA_TYPES, idPrefixes: ['tt', 'tmdb:'] }],
@@ -280,7 +283,13 @@ export class Service {
           type: r.type,
           id: r.id,
           name: r.name,
-          extra: [{ name: 'skip', isRequired: false }],
+          extra: [
+            { name: 'skip', isRequired: false },
+            // Una categoria non si filtra per categoria.
+            ...(isGenreRow(r.id)
+              ? []
+              : [{ name: 'genre', isRequired: false, options: genreOptions(r.type) }]),
+          ],
         })),
         // La ricerca non è una riga: compare solo quando si cerca.
         ...MEDIA_TYPES.map((type) => ({
@@ -301,7 +310,9 @@ export class Service {
     const items = await this.rowItems(type, id)
     if (!items) return undefined
     const skip = Math.max(0, Number(extra.get('skip')) || 0)
-    return { metas: items.slice(skip, skip + PAGE).map(toMetaPreview) }
+    const genre = extra.get('genre')
+    const shown = genre ? items.filter((i) => i.genres?.includes(genre)) : items
+    return { metas: shown.slice(skip, skip + PAGE).map(toMetaPreview) }
   }
 
   /** La ricerca non nasconde le lingue: chi cerca un titolo per nome lo vuole vedere. */
@@ -395,6 +406,7 @@ export class Service {
       sources,
       rows: this.rows().map((r) => ({
         ...r,
+        genre: isGenreRow(r.id),
         count: visible(savedRow(this.store, r.type, r.id)?.value ?? [], this.hiddenLanguages).length,
         errors: this.rowErrors.get(`${r.type}:${r.id}`) ?? [],
       })),

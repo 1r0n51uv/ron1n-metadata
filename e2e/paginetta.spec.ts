@@ -16,7 +16,7 @@ test('dal collegamento a Nuvio alla riga unita, letta dall’addon', async ({ pa
   await expect(page.getByText('Accesso rifiutato: rigenera il suo link')).toBeHidden()
   await section('Da controllare').click()
   await expect(page.getByText('Accesso rifiutato: rigenera il suo link')).toBeVisible()
-  await expect(section('Cataloghi')).toContainText('2 di 2')
+  await expect(section('Cataloghi')).toContainText('3 di 3')
   await section('Torrent e fonti video').click()
   await expect(page.locator('#fonti')).toContainText('Acceso su Nuvio')
   await section('Plugin').click()
@@ -27,7 +27,15 @@ test('dal collegamento a Nuvio alla riga unita, letta dall’addon', async ({ pa
     const manifest = await (await request.get(manifestUrl)).json()
     return (manifest.catalogs as { name: string }[]).map((c) => c.name)
   }
-  expect(await names()).toEqual(['Di tendenza', 'Cerca', 'Cerca'])
+  // Oltre alle righe degli addon ci sono le categorie principali, e solo quelle.
+  const rows = await names()
+  expect(rows[0]).toBe('Di tendenza')
+  expect(rows).toContain('Horror')
+  expect(rows).not.toContain('Western')
+  await section('Categorie').click()
+  await page.locator('#categorie-movie').getByRole('button', { name: 'Western' }).click()
+  await expect(section('Categorie')).toContainText('13 accese')
+  expect(await names()).toContain('Western')
   const { metas } = await (await request.get('/a/prova/catalog/movie/tendenza.json')).json()
   expect((metas as { name: string }[]).map((m) => m.name)).toEqual(['Titolo 2', 'Titolo 1', 'Titolo 4'])
 
@@ -39,7 +47,9 @@ test('dal collegamento a Nuvio alla riga unita, letta dall’addon', async ({ pa
   await page.getByText('Righe spente (2)').click()
   await page.getByRole('switch', { name: 'Mostra Consigli di Due' }).click()
   await expect(page.getByText('Righe spente (1)')).toBeVisible()
-  expect(await names()).toEqual(['Le mie', 'Consigli di Due', 'Cerca', 'Cerca'])
+  const after = await names()
+  expect(after[0]).toBe('Le mie')
+  expect(after).toContain('Consigli di Due')
 
   await page.reload()
   await expect(page.locator('details[open]')).toHaveCount(0)
