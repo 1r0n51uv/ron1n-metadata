@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readConfig } from './config.js'
 import { obj, objs } from './http.js'
 import { Service } from './service.js'
@@ -87,6 +87,39 @@ describe('profili', () => {
     expect(service.owner.secret).toBe(owner)
     expect(await service.remove('io')).toBe(false)
     expect(objs(service.state(service.owner).profiles).map((p) => obj(p).name)).toEqual(['Io'])
+    await service.stop()
+  })
+})
+
+describe('senza rete', () => {
+  afterEach(() => void vi.useRealTimers())
+
+  it('riprova dopo un minuto e smette quando la rete torna', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    let online = false
+    let asked = 0
+    const service = new Service(
+      readConfig({ DATA_DIR: ':memory:', ADDONS: 'https://a.it/manifest.json' }),
+      async (url) => {
+        if (!url.endsWith('/manifest.json')) return { metas: [{ id: 'tt1', name: 'Uno' }] }
+        asked++
+        if (!online) throw new Error('non raggiungibile')
+        return { id: 'a', name: 'A', catalogs: [{ type: 'movie', id: 'top', name: 'Popular' }] }
+      },
+    )
+    await service.refresh()
+    expect(service.state(service.owner).refreshed).toBeUndefined()
+    await vi.advanceTimersByTimeAsync(59_000)
+    expect(asked).toBe(1)
+
+    online = true
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(asked).toBe(2)
+    expect(await service.owner.rowItems('movie', 'popolari')).toHaveLength(1)
+    expect(service.state(service.owner).refreshed).toBeTypeOf('number')
+
+    await vi.advanceTimersByTimeAsync(3_600_000)
+    expect(asked).toBe(2)
     await service.stop()
   })
 })

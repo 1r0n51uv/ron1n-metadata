@@ -9,6 +9,7 @@ import { Tmdb } from './tmdb.js'
 
 const ROWS_EVERY_MS = 3 * 3_600_000
 const ADDONS_EVERY_MS = 30 * 60_000
+const RETRY_MS = 60_000
 const MAX_PROFILES = 20
 /** Il profilo di chi gestisce: c'è sempre e non si elimina. */
 export const OWNER = 'io'
@@ -29,6 +30,8 @@ export class Service {
   private readonly guarded: StremioClient
   private readonly profiles = new Map<string, Profile>()
   private readonly timers: NodeJS.Timeout[] = []
+  private retryTimer?: NodeJS.Timeout
+  private stopped = false
 
   constructor(config: Config, fetchJson: FetchJson) {
     this.store = new Store(config.dataDir)
@@ -64,6 +67,8 @@ export class Service {
 
   async stop(): Promise<void> {
     this.timers.forEach(clearInterval)
+    clearTimeout(this.retryTimer)
+    this.stopped = true
     await Promise.all([...this.profiles.values()].map((p) => p.stop()))
     this.store.close()
   }
@@ -76,7 +81,20 @@ export class Service {
 
   async refresh(): Promise<void> {
     await this.each((p) => p.refresh())
+    if (this.stopped) return
     this.store.prune(30 * 86_400_000)
+    this.retryOffline(RETRY_MS)
+  }
+
+  /** Senza rete si riprova dopo un minuto, poi sempre più di rado, invece di aspettare il giro dopo. */
+  private retryOffline(wait: number): void {
+    clearTimeout(this.retryTimer)
+    if (this.stopped || ![...this.profiles.values()].some((p) => p.offline)) return
+    this.retryTimer = setTimeout(() => {
+      void this.each(async (p) => {
+        if (p.offline) await p.refresh()
+      }).then(() => this.retryOffline(Math.min(wait * 2, ADDONS_EVERY_MS)))
+    }, wait).unref()
   }
 
   profile(id: string): Profile | undefined {

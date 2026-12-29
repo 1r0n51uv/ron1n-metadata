@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import type { Config } from './config.js'
-import { genreOptions, genresAddon, isGenreRow } from './genres.js'
-import { type FetchJson, type Json, mapLimit, obj, objs, str } from './http.js'
+import { genreOptions, GENRES_BASE, genresAddon, isGenreRow } from './genres.js'
+import { type FetchJson, isNetworkError, type Json, mapLimit, obj, objs, str } from './http.js'
 import { FRESH_MS, listItem, MetaBuilder } from './meta.js'
 import { Nuvio, type NuvioAddon } from './nuvio.js'
 import { buildRow, enrich, rowSources, savedRow, toMetaPreview, visible } from './rows.js'
@@ -98,6 +98,14 @@ export class Profile {
     this.dirty = false
     this.nuvio.login = undefined
     await this.refreshing
+  }
+
+  /** Nessun addon raggiungibile, o Nuvio irraggiungibile: di solito manca la rete, come dopo un riavvio. */
+  get offline(): boolean {
+    const addons = this.list.filter((a) => a.base !== GENRES_BASE)
+    return (
+      isNetworkError(this.syncError) || (addons.length > 0 && addons.every((a) => isNetworkError(a.error)))
+    )
   }
 
   // Addon
@@ -241,7 +249,7 @@ export class Profile {
     await mapLimit(this.shownRows(), 3, (row) => this.build(row))
     // Le righe sono già usabili: le schede si preparano dopo, senza farle aspettare.
     void this.prepareCards()
-    this.store.set('rows.refreshed', Date.now())
+    if (!this.offline) this.store.set('rows.refreshed', Date.now())
   }
 
   /** Prepara le schede dei titoli nelle righe, così sulla TV si aprono subito. Quelle recenti si saltano. */
@@ -282,7 +290,7 @@ export class Profile {
   manifest(): Json {
     return {
       id: ADDON_ID,
-      version: '0.4.0',
+      version: '0.4.1',
       name: 'ron1n Metadata',
       description: 'I cataloghi dei tuoi addon uniti, con schede complete in italiano.',
       resources: ['catalog', { name: 'meta', types: MEDIA_TYPES, idPrefixes: ['tt', 'tmdb:'] }],
