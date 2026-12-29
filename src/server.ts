@@ -78,8 +78,8 @@ async function addon(service: Service, parts: string[], res: ServerResponse): Pr
     const result = await service.catalog(type, clean(id), params)
     return result ? sendJson(res, 200, result, cache) : notFound()
   }
-  if (resource === 'meta' && parts.length === 4 && /^(tt\d+|tmdb:(\w+:)?\d+)$/.test(clean(id))) {
-    const meta = await service.meta(type, clean(id))
+  if (resource === 'meta' && /^(tt\d+|tmdb:(\w+:)?\d+)$/.test(clean(id))) {
+    const meta = await service.meta(type, clean(id), new URLSearchParams(clean(extra)).get('solo') ?? '')
     return meta ? sendJson(res, 200, { meta }, cache) : notFound()
   }
   return notFound()

@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import type { Config } from './config.js'
-import { type FetchJson, type Json, mapLimit } from './http.js'
-import { MetaBuilder } from './meta.js'
+import { type FetchJson, type Json, mapLimit, obj, objs, str } from './http.js'
+import { FRESH_MS, listItem, MetaBuilder } from './meta.js'
 import { Nuvio } from './nuvio.js'
 import { buildRow, enrich, rowSources, savedRow, toMetaPreview, visible } from './rows.js'
 import { Store } from './store.js'
@@ -244,7 +244,7 @@ export class Service {
   manifest(): Json {
     return {
       id: ADDON_ID,
-      version: '0.1.0',
+      version: '0.2.0',
       name: 'ron1n Metadata',
       description: 'I cataloghi dei tuoi addon uniti, con schede complete in italiano.',
       resources: ['catalog', { name: 'meta', types: MEDIA_TYPES, idPrefixes: ['tt', 'tmdb:'] }],
@@ -271,6 +271,7 @@ export class Service {
   async catalog(type: MediaType, id: string, extra: URLSearchParams): Promise<Json | undefined> {
     const query = extra.get('search')?.trim()
     if (id === 'cerca') return { metas: query ? await this.search(type, query) : [] }
+    if (id === 'uscite') return { metas: type === 'movie' ? this.shown(await this.upcoming()) : [] }
     const items = await this.rowItems(type, id)
     if (!items) return undefined
     const skip = Math.max(0, Number(extra.get('skip')) || 0)
@@ -287,8 +288,39 @@ export class Service {
       .map(toMetaPreview)
   }
 
-  meta(type: MediaType, id: string): Promise<Json | null> {
-    return this.metas.get(type, id)
+  /** I film in uscita, per il calendario di ron1n-tvOS. Non è nel manifest: non è una riga. */
+  private async upcoming(): Promise<Json[]> {
+    const hit = this.store.cached<Json[]>('upcoming')
+    if (hit && Date.now() - hit.at < FRESH_MS) return hit.value
+    const items = (await this.tmdb.upcoming()).map((m) => listItem(m, 'movie'))
+    this.store.cache('upcoming', items)
+    return items
+  }
+
+  /**
+   * Una scheda. `only` è un'estensione per ron1n-tvOS, che non può scaricare mille episodi a ogni
+   * spostamento: `titolo` (come in una riga), `scheda` (senza episodi) o `stagione-N`.
+   */
+  async meta(type: MediaType, id: string, only = ''): Promise<Json | null> {
+    if (!only) return this.withShownSimilar(await this.metas.get(type, id))
+    if (only === 'scheda') return this.withShownSimilar(await this.metas.card(type, id))
+    if (only === 'titolo') {
+      const info = await this.tmdb.title(type, id)
+      return info && toMetaPreview(enrich({ id, type, name: info.name }, info))
+    }
+    const season = /^stagione-(\d+)$/.exec(only)
+    return season && type === 'series' ? this.metas.season(id, Number(season[1])) : null
+  }
+
+  /** Come `visible`, per gli elenchi già nel formato Stremio. */
+  private shown(items: Json[]): Json[] {
+    return items.filter((i) => !this.hiddenLanguages.includes(str(i.language)))
+  }
+
+  private withShownSimilar(meta: Json | null): Json | null {
+    const extras = obj(meta?.app_extras)
+    if (!meta || !extras.similar) return meta
+    return { ...meta, app_extras: { ...extras, similar: this.shown(objs(extras.similar)) } }
   }
 
   // Paginetta

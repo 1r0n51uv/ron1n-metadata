@@ -65,6 +65,21 @@ Accettazione:
 - [ ] Una scheda con stagioni mancanti non si salva.
 - [ ] Se TMDB non conosce il titolo si usa la scheda di un addon.
 
+### META-006 · Unico fornitore per ron1n-tvOS
+
+Stato: in corso
+
+ron1n-tvOS prende da qui tutto quello che mostra di film e serie. Oltre al
+protocollo Stremio, che le altre app ignorano senza problemi:
+
+- [ ] `/meta/<tipo>/<id>/solo=scheda.json`: la scheda senza episodi, con slogan,
+      stagioni, ultimo e prossimo episodio e titoli simili in `app_extras`.
+- [ ] `/meta/series/<id>/solo=stagione-N.json`: gli episodi di una stagione.
+- [ ] `/meta/<tipo>/<id>/solo=titolo.json`: il titolo come in una riga.
+- [ ] `/catalog/movie/uscite.json`: i film in uscita in Italia, con la data.
+- [ ] Ogni titolo porta il suo numero TMDB in `app_extras.tmdbId`.
+- [ ] Simili e uscite rispettano le lingue nascoste.
+
 ### META-005 · Indirizzo protetto
 
 Stato: in corso

@@ -146,7 +146,7 @@ export class Tmdb {
   /** La scheda completa, con le stagioni in `season/N` (in `en` i testi inglesi, se servono). */
   async details(type: MediaType, tmdbId: number): Promise<Json> {
     return this.get(`/${kind(type)}/${tmdbId}`, {
-      append_to_response: `external_ids,images,translations,credits,videos,${type === 'movie' ? 'release_dates' : 'content_ratings'}`,
+      append_to_response: `external_ids,images,translations,credits,videos,recommendations,similar,${type === 'movie' ? 'release_dates' : 'content_ratings'}`,
       include_image_language: 'it,en,null',
       include_video_language: 'it,en',
     })
@@ -164,6 +164,14 @@ export class Tmdb {
       for (const n of keys) if (part[`season/${n}`]) out.set(n, obj(part[`season/${n}`]))
     }
     return out
+  }
+
+  /** I film in uscita in Italia, con la data (40 circa). */
+  async upcoming(): Promise<Json[]> {
+    const pages = await Promise.all(
+      ['1', '2'].map((page) => this.get('/movie/upcoming', { region: 'IT', page })),
+    )
+    return pages.flatMap((p) => objs(p.results)).filter((m) => str(m.poster_path) && str(m.release_date))
   }
 
   /** Ricerca per nome; il numero basta, il resto lo dà `title`. */

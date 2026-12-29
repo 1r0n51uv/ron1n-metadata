@@ -29,8 +29,8 @@ it('nasconde solo le lingue note e scelte', () => {
 })
 
 it('non manda il voto di TMDB come voto IMDb', () => {
-  const preview = toMetaPreview({ ...item('a'), rating: '8.0', lang: 'en' })
-  expect(preview).toMatchObject({ app_extras: { ratings: { tmdb: { rating: '8.0' } } } })
+  const preview = toMetaPreview({ ...item('a'), rating: '8.0', lang: 'en', tmdbId: 7 })
+  expect(preview).toMatchObject({ app_extras: { tmdbId: 7, ratings: { tmdb: { rating: '8.0' } } } })
   expect(preview).not.toHaveProperty('imdbRating')
   expect(preview).not.toHaveProperty('lang')
 })

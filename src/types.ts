@@ -50,6 +50,7 @@ export interface RowItem extends RawItem {
   /** Il voto di TMDB. */
   rating?: string
   lang?: string
+  tmdbId?: number
 }
 
 export interface RowSource {
