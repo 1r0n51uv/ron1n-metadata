@@ -1,5 +1,12 @@
 import { arr, type FetchJson, type Json, obj, objs, str } from './http.js'
-import { type AddonManifest, MEDIA_TYPES, type MediaType, type RawItem, type SourceCatalog } from './types.js'
+import {
+  type AddonKind,
+  type AddonManifest,
+  MEDIA_TYPES,
+  type MediaType,
+  type RawItem,
+  type SourceCatalog,
+} from './types.js'
 
 /** Accetta `stremio://…`, `https://…/manifest.json` e l'indirizzo base. */
 export const normalizeBase = (url: string): string =>
@@ -43,7 +50,18 @@ export function parseManifest(json: unknown): AddonManifest {
     name: str(m.name) || id,
     catalogs: objs(m.catalogs).flatMap((c) => parseCatalog(c) ?? []),
     metaTypes,
+    resources: arr(m.resources).map((r) => str(r) || str(obj(r).name)),
   }
+}
+
+/** I cataloghi vincono: un addon che dà anche le righe va regolato da lì. */
+export function kindOf(manifest: AddonManifest | undefined): AddonKind {
+  if (!manifest) return 'altro'
+  if (manifest.catalogs.length > 0) return 'cataloghi'
+  const resources = manifest.resources ?? []
+  if (resources.includes('stream')) return 'fonti'
+  if (resources.includes('subtitles')) return 'sottotitoli'
+  return manifest.metaTypes.length > 0 ? 'cataloghi' : 'altro'
 }
 
 export function parseItems(json: unknown, type: MediaType): RawItem[] {

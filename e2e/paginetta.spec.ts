@@ -6,10 +6,21 @@ test('dal collegamento a Nuvio alla riga unita, letta dall’addon', async ({ pa
   await expect(page.getByText('PROVA7')).toBeVisible()
   await expect(page.getByText('Nuvio collegato')).toBeVisible({ timeout: 15_000 })
 
+  // Le sezioni partono chiuse e gli addon si dividono da soli.
+  const section = (name: string) => page.locator('.section > summary', { hasText: name })
+  await section('Righe').click()
+
   // Il film cinese è nascosto e quello doppio c'è una volta sola.
   const row = page.getByRole('button', { name: /^Di tendenza/ })
   await expect(row).toContainText('3 titoli · Uno, Due', { timeout: 15_000 })
+  await expect(page.getByText('Accesso rifiutato: rigenera il suo link')).toBeHidden()
+  await section('Da controllare').click()
   await expect(page.getByText('Accesso rifiutato: rigenera il suo link')).toBeVisible()
+  await expect(section('Cataloghi')).toContainText('2 di 2')
+  await section('Torrent e fonti video').click()
+  await expect(page.locator('#fonti')).toContainText('Acceso su Nuvio')
+  await section('Plugin').click()
+  await expect(page.locator('#plugin')).toContainText('Plugin di prova')
 
   const manifestUrl = '/a/prova/manifest.json'
   const names = async () => {
@@ -31,5 +42,7 @@ test('dal collegamento a Nuvio alla riga unita, letta dall’addon', async ({ pa
   expect(await names()).toEqual(['Le mie', 'Consigli di Due', 'Cerca', 'Cerca'])
 
   await page.reload()
+  await expect(page.locator('details[open]')).toHaveCount(0)
+  await section('Righe').click()
   await expect(page.getByRole('button', { name: /^Le mie/ })).toBeVisible()
 })

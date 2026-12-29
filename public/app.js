@@ -190,6 +190,12 @@ function accountItem() {
 }
 
 function renderAccount() {
+  const { linked, error } = state.nuvio
+  summary(
+    'account',
+    error ? 'Da ricollegare' : linked ? 'Collegato' : 'Da collegare',
+    !linked || Boolean(error),
+  )
   $('account').replaceChildren(
     el('div', { className: 'item' }, accountItem()),
     el(
@@ -353,43 +359,58 @@ function renderRows() {
       : [el('div', { className: 'line sub' }, 'Nessuna riga accesa')]),
   )
   $('rows-off').replaceChildren(...off.map((r) => rowItem(r, 0, 0)))
+  summary('righe', `${state.rows.filter((r) => r.on).length} accese`)
   $('off').hidden = off.length === 0
   $('off').querySelector('summary').textContent = `Righe spente (${off.length})`
   for (const tab of document.querySelectorAll('[data-type]'))
     tab.setAttribute('aria-pressed', String(tab.dataset.type === type))
 }
 
-function renderAddons() {
-  $('addons').replaceChildren(
-    ...state.addons.map((a) => {
-      const gives = [a.catalogs > 0 && `${a.catalogs} cataloghi`, a.meta && 'schede'].filter(Boolean)
-      return el(
-        'div',
-        { className: 'item line' },
-        el(
-          'div',
-          { className: 'grow' },
-          a.name,
-          el('div', { className: 'sub' }, gives.join(' e ') || 'Niente cataloghi: non passa da qui'),
-          a.error &&
-            el(
-              'div',
-              { className: 'sub bad' },
-              a.error === 'HTTP 401' || a.error === 'HTTP 403'
-                ? 'Accesso rifiutato: rigenera il suo link'
-                : `Errore: ${a.error}`,
-            ),
-        ),
-        gives.length > 0 &&
-          toggle(`Usa ${a.name}`, a.on, (on) => change('PUT', '/api/addon', { key: a.key, on })),
-      )
-    }),
+const problem = (error) =>
+  error === 'HTTP 401' || error === 'HTTP 403'
+    ? 'Accesso rifiutato: rigenera il suo link'
+    : error === 'HTTP 404'
+      ? 'Il suo link non esiste più: rigeneralo o toglilo da Nuvio'
+      : `Errore: ${error}`
+
+/** Un addon o un plugin. Solo quelli che danno cataloghi o schede si regolano da qui. */
+function addonItem(a, isCatalog) {
+  const gives = [a.catalogs > 0 && `${a.catalogs} cataloghi`, a.meta && 'schede'].filter(Boolean).join(' e ')
+  const about = isCatalog ? gives : a.enabledOnNuvio ? 'Acceso su Nuvio' : 'Spento su Nuvio'
+  return el(
+    'div',
+    { className: 'item line' },
+    el(
+      'div',
+      { className: 'grow' },
+      a.name,
+      el('div', { className: 'sub' }, about),
+      a.error && el('div', { className: 'sub bad' }, problem(a.error)),
+    ),
+    isCatalog && toggle(`Usa ${a.name}`, a.on, (on) => change('PUT', '/api/addon', { key: a.key, on })),
   )
-  if (state.addons.length === 0)
-    $('addons').replaceChildren(el('div', { className: 'line sub' }, 'Collega Nuvio per vedere i tuoi addon'))
+}
+
+/** Il riassunto accanto al titolo di una sezione, leggibile anche da chiusa. */
+function summary(id, text, bad = false) {
+  $(`n-${id}`).textContent = text
+  $(`n-${id}`).classList.toggle('bad', bad)
+}
+
+function renderAddons() {
+  const groups = { cataloghi: [], fonti: [], sottotitoli: [], altro: [], plugin: state.plugins }
+  for (const a of state.addons) groups[a.kind].push(a)
+  for (const [id, items] of Object.entries(groups)) {
+    $(`s-${id}`).hidden = items.length === 0
+    $(id).replaceChildren(...items.map((a) => addonItem(a, id === 'cataloghi')))
+    const errors = items.filter((a) => a.error).length
+    const on = items.filter((a) => (id === 'cataloghi' ? a.on : a.enabledOnNuvio)).length
+    summary(id, errors ? `${errors} con problemi` : `${on} di ${items.length}`, errors > 0)
+  }
 }
 
 function renderLanguages() {
+  summary('lingue', String(state.hiddenLanguages.length))
   const hidden = new Set(state.hiddenLanguages)
   $('languages').replaceChildren(
     ...Object.entries(LANGUAGES).map(([code, name]) =>
@@ -441,6 +462,8 @@ async function poll() {
     const first = !state
     if (first || !busy) state = next
     else Object.assign(state, { nuvio: next.nuvio, refreshing: next.refreshing, refreshed: next.refreshed })
+    // Tutto chiuso, tranne quello che serve per cominciare.
+    if (first && !next.nuvio.linked) $('s-account').open = true
     if (first || (changed && !busy)) render()
     else {
       renderStatus()

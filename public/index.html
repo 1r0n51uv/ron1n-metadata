@@ -17,13 +17,15 @@
       </header>
       <p id="status" role="status">Carico…</p>
 
-      <section aria-labelledby="t-account">
-        <h2 id="t-account">Account e indirizzo</h2>
+      <details class="section" id="s-account">
+        <summary>
+          <span class="title">Account</span> <span class="sub" id="n-account"></span>
+        </summary>
         <div id="account" class="group"></div>
-      </section>
+      </details>
 
-      <section aria-labelledby="t-rows">
-        <h2 id="t-rows">Righe</h2>
+      <details class="section" id="s-righe">
+        <summary><span class="title">Righe</span> <span class="sub" id="n-righe"></span></summary>
         <div class="tabs" role="group" aria-label="Tipo di righe">
           <button type="button" data-type="movie" aria-pressed="true">Film</button>
           <button type="button" data-type="series" aria-pressed="false">Serie</button>
@@ -33,22 +35,44 @@
           <summary></summary>
           <div id="rows-off" class="group"></div>
         </details>
-      </section>
+      </details>
 
-      <section aria-labelledby="t-addons">
-        <h2 id="t-addons">Addon</h2>
-        <div id="addons" class="group"></div>
-        <p class="note">
-          Su Nuvio lascia acceso solo ron1n Metadata per i cataloghi: gli altri si leggono anche da spenti.
-          Tieni accesi quelli delle fonti e dei sottotitoli.
-        </p>
-      </section>
+      <details class="section" id="s-cataloghi">
+        <summary><span class="title">Cataloghi</span> <span class="sub" id="n-cataloghi"></span></summary>
+        <div id="cataloghi" class="group"></div>
+        <p class="note">Su Nuvio puoi spegnerli: si leggono lo stesso, e in più non fanno doppioni.</p>
+      </details>
 
-      <section aria-labelledby="t-languages">
-        <h2 id="t-languages">Lingue nascoste</h2>
+      <details class="section" id="s-fonti">
+        <summary>
+          <span class="title">Torrent e fonti video</span> <span class="sub" id="n-fonti"></span>
+        </summary>
+        <div id="fonti" class="group"></div>
+        <p class="note">Li usa direttamente la TV: su Nuvio devono restare accesi.</p>
+      </details>
+
+      <details class="section" id="s-sottotitoli">
+        <summary><span class="title">Sottotitoli</span> <span class="sub" id="n-sottotitoli"></span></summary>
+        <div id="sottotitoli" class="group"></div>
+        <p class="note">Li usa direttamente la TV: su Nuvio devono restare accesi.</p>
+      </details>
+
+      <details class="section" id="s-plugin">
+        <summary><span class="title">Plugin</span> <span class="sub" id="n-plugin"></span></summary>
+        <div id="plugin" class="group"></div>
+        <p class="note">Si accendono e si spengono da Nuvio o dalla TV.</p>
+      </details>
+
+      <details class="section" id="s-altro">
+        <summary><span class="title">Da controllare</span> <span class="sub" id="n-altro"></span></summary>
+        <div id="altro" class="group"></div>
+      </details>
+
+      <details class="section" id="s-lingue">
+        <summary><span class="title">Lingue nascoste</span> <span class="sub" id="n-lingue"></span></summary>
         <div id="languages" class="chips"></div>
         <p class="note">I titoli girati in queste lingue non compaiono nelle righe. La ricerca li trova.</p>
-      </section>
+      </details>
     </main>
   </body>
 </html>

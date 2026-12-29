@@ -44,9 +44,50 @@ h1 {
   letter-spacing: -0.01em;
 }
 
-h2 {
-  margin: 32px 0 10px;
-  font-size: 22px;
+.section {
+  margin-top: 12px;
+  padding: 0 0 4px;
+}
+
+.section > summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 8px 16px;
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--text);
+  list-style: none;
+}
+
+.section > summary::-webkit-details-marker {
+  display: none;
+}
+
+.section > summary::after {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border: solid var(--dim);
+  border-width: 0 2px 2px 0;
+  content: '';
+  transform: rotate(-45deg);
+  transition: transform 0.2s;
+}
+
+.section[open] > summary {
+  margin-bottom: 12px;
+}
+
+.section[open] > summary::after {
+  transform: rotate(45deg);
+}
+
+.title {
+  flex: 1;
+  font-size: 19px;
+  font-weight: 600;
 }
 
 p {
@@ -62,7 +103,7 @@ p {
 
 #status {
   min-height: 1.4em;
-  margin-top: 4px;
+  margin: 4px 0 20px;
 }
 
 .note {

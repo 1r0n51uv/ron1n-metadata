@@ -34,8 +34,14 @@ const routes = [
     () => [
       { url: `${base}/uno/manifest.json`, name: 'Uno', enabled: false },
       { url: `${base}/due/manifest.json`, name: 'Due', enabled: true },
+      { url: `${base}/torrent/manifest.json`, name: 'Torrent', enabled: true },
       { url: `${base}/rotto/manifest.json`, name: 'Rotto', enabled: true },
     ],
+  ],
+  [/rest\/v1\/plugins/, () => [{ url: `${base}/plugin.json`, name: 'Plugin di prova', enabled: true }]],
+  [
+    /^\/torrent\/manifest/,
+    () => ({ id: 'torrent', name: 'Torrent', types: ['movie'], resources: [{ name: 'stream' }] }),
   ],
   [/^\/uno\/manifest/, () => manifest('uno', 'Uno')],
   [/^\/due\/manifest/, () => manifest('due', 'Due')],
