@@ -313,14 +313,19 @@ export class Service {
   }
 
   /** Come `visible`, per gli elenchi già nel formato Stremio. */
-  private shown(items: Json[]): Json[] {
-    return items.filter((i) => !this.hiddenLanguages.includes(str(i.language)))
+  private shown(items: Json[], alwaysShown = ''): Json[] {
+    const hidden = this.hiddenLanguages
+    return items.filter((i) => str(i.language) === alwaysShown || !hidden.includes(str(i.language)))
   }
 
+  /** Chi apre un anime vuole altri anime: la lingua del titolo aperto resta tra i simili anche se è nascosta. */
   private withShownSimilar(meta: Json | null): Json | null {
     const extras = obj(meta?.app_extras)
     if (!meta || !extras.similar) return meta
-    return { ...meta, app_extras: { ...extras, similar: this.shown(objs(extras.similar)) } }
+    return {
+      ...meta,
+      app_extras: { ...extras, similar: this.shown(objs(extras.similar), str(meta.language)) },
+    }
   }
 
   // Paginetta
