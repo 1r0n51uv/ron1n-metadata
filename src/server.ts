@@ -127,6 +127,21 @@ async function api(service: Service, req: IncomingMessage, path: string, query: 
   return sendJson(res, 200, service.state())
 }
 
+/**
+ * La pagina con l'impronta di script e stile nei loro indirizzi: browser e Cloudflare tengono in cache i
+ * `.js` anche se si chiede di no, e una pagina nuova con lo script di prima si rompe.
+ */
+async function page(): Promise<string> {
+  let html = await readFile(new URL('index.html', PUBLIC_DIR), 'utf8')
+  for (const name of ['app.js', 'style.css']) {
+    const version = sha(await readFile(new URL(name, PUBLIC_DIR), 'utf8'))
+      .toString('hex')
+      .slice(0, 12)
+    html = html.replace(`"/${name}"`, `"/${name}?v=${version}"`)
+  }
+  return html
+}
+
 async function handle(service: Service, req: IncomingMessage, res: ServerResponse): Promise<void> {
   // Il percorso si legge com'è arrivato: `new URL` risolverebbe i `..`, e `/a/../api` passerebbe il
   // controllo di Access su `/a` finendo sulla parte riservata.
@@ -140,10 +155,10 @@ async function handle(service: Service, req: IncomingMessage, res: ServerRespons
   if (path.startsWith('/api/')) return api(service, req, path, query, res)
   const file = FILES[path]
   if (!file) return sendJson(res, 404, { error: 'non trovato' })
-  const body = await readFile(new URL(file[0], PUBLIC_DIR))
+  const body = path === '/' ? await page() : await readFile(new URL(file[0], PUBLIC_DIR))
   res.writeHead(200, {
     'content-type': file[1],
-    'cache-control': 'no-cache',
+    'cache-control': 'no-store',
     'x-content-type-options': 'nosniff',
     'referrer-policy': 'no-referrer',
     'content-security-policy':
