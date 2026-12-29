@@ -345,3 +345,10 @@ summary {
     transition: none !important;
   }
 }
+
+h3 {
+  margin: 16px 4px 8px;
+  color: var(--dim);
+  font-size: 15px;
+  font-weight: 600;
+}

@@ -1,4 +1,5 @@
 import { arr, type FetchJson, HttpError, type Json, num, obj, objs, str } from './http.js'
+import { genreNames } from './genres.js'
 import type { Store } from './store.js'
 import type { MediaType } from './types.js'
 
@@ -68,7 +69,7 @@ export function parseTitle(o: Json, type: MediaType): TitleInfo {
     background: backdrop(o.backdrop_path),
     logo: pickLogo(o),
     description: pickOverview(o),
-    genres: objs(o.genres).map((g) => str(g.name)),
+    genres: genreNames(o.genres),
     year: (str(o.release_date) || str(o.first_air_date)).slice(0, 4) || undefined,
     rating: vote > 0 ? vote.toFixed(1) : undefined,
   }

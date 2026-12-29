@@ -352,7 +352,8 @@ function renderRows() {
     (r) => r.type === type && r.sources.some((s) => state.sources[s.key]?.active),
   )
   const on = usable.filter((r) => r.on)
-  const off = usable.filter((r) => !r.on)
+  // Le categorie spente si accendono dalla loro sezione.
+  const off = usable.filter((r) => !r.on && !r.genre)
   $('rows').replaceChildren(
     ...(on.length > 0
       ? on.map((r, i) => rowItem(r, i, on.length))
@@ -364,6 +365,24 @@ function renderRows() {
   $('off').querySelector('summary').textContent = `Righe spente (${off.length})`
   for (const tab of document.querySelectorAll('[data-type]'))
     tab.setAttribute('aria-pressed', String(tab.dataset.type === type))
+}
+
+function renderGenres() {
+  const genres = state.rows.filter((r) => r.genre)
+  $('s-categorie').hidden = genres.length === 0 || !state.addons.find((a) => a.key === 'categorie')?.on
+  summary('categorie', `${genres.filter((r) => r.on).length} accese`)
+  for (const kind of ['movie', 'series'])
+    $(`categorie-${kind}`).replaceChildren(
+      ...genres
+        .filter((r) => r.type === kind)
+        .map((r) =>
+          el(
+            'button',
+            { type: 'button', 'aria-pressed': String(r.on), onclick: () => editRow(r, { on: !r.on }) },
+            r.name,
+          ),
+        ),
+    )
 }
 
 const problem = (error) =>
@@ -434,6 +453,7 @@ function render() {
   renderStatus()
   renderAccount()
   renderRows()
+  renderGenres()
   renderAddons()
   renderLanguages()
 }

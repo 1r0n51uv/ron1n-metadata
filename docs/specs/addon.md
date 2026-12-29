@@ -67,6 +67,21 @@ Accettazione:
       aggiornamento delle righe.
 - [ ] Se TMDB non conosce il titolo si usa la scheda di un addon.
 
+### META-008 · Categorie
+
+Stato: in corso
+
+Accettazione:
+
+- [ ] Azione, commedia, horror e le altre categorie di film e serie sono righe
+      dell'addon, con i titoli più popolari che si possono vedere in Italia.
+- [ ] Si accendono e si spengono con un tocco dalla sezione «Categorie»; si
+      spostano e si rinominano come le altre righe. All'inizio sono accese le
+      principali.
+- [ ] Rispettano le lingue nascoste.
+- [ ] Le altre righe si possono filtrare per categoria, nelle app che lo fanno.
+- [ ] I nomi delle categorie sono in italiano anche nelle schede delle serie.
+
 ### META-007 · Paginetta a sezioni
 
 Stato: in corso

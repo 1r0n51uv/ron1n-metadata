@@ -6,6 +6,7 @@ alla PR.
 
 ## 2026-12-29
 
+- Categorie: azione, commedia, horror e le altre diventano righe, con i titoli che si possono vedere in Italia. Si accendono con un tocco dalla nuova sezione ([#7](https://github.com/1r0n51uv/ron1n-metadata/pull/7))
 - La paginetta non si rompe più dopo un aggiornamento: script e stile hanno l'indirizzo legato alla versione ([#6](https://github.com/1r0n51uv/ron1n-metadata/pull/6))
 - Paginetta a sezioni, chiuse all'inizio: gli addon si dividono da soli in cataloghi, torrent e fonti video, sottotitoli e plugin ([#5](https://github.com/1r0n51uv/ron1n-metadata/pull/5))
 - Le schede si aprono subito: quelle dei titoli nelle righe si preparano in anticipo, e le altre chiedono meno cose ([#4](https://github.com/1r0n51uv/ron1n-metadata/pull/4))
