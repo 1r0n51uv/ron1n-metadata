@@ -67,6 +67,30 @@ Accettazione:
       aggiornamento delle righe.
 - [ ] Se TMDB non conosce il titolo si usa la scheda di un addon.
 
+### META-009 · Profili
+
+Stato: in corso · Decisioni del proprietario del 2026-12-29
+
+Per condividere l'addon con altre persone, ognuna con le sue preferenze.
+
+Accettazione:
+
+- [ ] Dalla paginetta, che resta riservata a chi gestisce, si creano, si
+      rinominano e si eliminano i profili. Le altre persone ricevono solo il
+      link per collegare Nuvio e l'indirizzo dell'addon.
+- [ ] Ogni profilo ha il suo account Nuvio, i suoi addon, le sue righe,
+      categorie e lingue nascoste, e il suo indirizzo. Uno nuovo parte dalle
+      impostazioni di base.
+- [ ] Cambiare un profilo non tocca gli altri. Il profilo di chi c'era già
+      conserva scelte e indirizzo.
+- [ ] L'indirizzo di un profilo si può cambiare; quello vecchio, e quello di un
+      profilo eliminato, rispondono 404. Eliminando un profilo si cancellano
+      le sue scelte e la sua sessione Nuvio.
+- [ ] Le immagini e i testi presi dagli addon di un profilo non compaiono negli
+      altri: possono contenere le sue chiavi.
+- [ ] Gli addon delle altre persone non possono far raggiungere al server la
+      rete di casa o gli altri servizi.
+
 ### META-008 · Categorie
 
 Stato: in corso

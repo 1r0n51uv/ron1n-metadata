@@ -126,10 +126,19 @@ const airing = (value: unknown): Json | undefined => {
   }
 }
 
+/** Le parti di una scheda che, se TMDB non le ha, si cercano negli altri addon. */
+const CARD_FIELDS = ['poster', 'background', 'logo', 'description']
+
 interface MetaDeps {
   stremio: StremioClient
   tmdb: Tmdb
+  /** Le schede uguali per tutti: solo da TMDB e Cinemeta. */
   store: Store
+  /**
+   * Quelle completate con gli addon di un profilo. Restano sue: gli indirizzi delle immagini di un addon
+   * possono contenere le chiavi di chi lo ha configurato.
+   */
+  own: Store
   addons: () => Addon[]
   /** Quanto si aspettano gli altri addon per la scheda: danno solo il voto IMDb e i ripieghi. */
   waitMs?: number
@@ -145,14 +154,14 @@ export class MetaBuilder {
   }
 
   /** La copia salvata, che se è vecchia si rifà in sottofondo; senza copia si costruisce. */
-  private async cached<T>(key: string, build: () => Promise<T | null>): Promise<T | null> {
-    const hit = this.deps.store.cached<T>(key)
+  private async cached<T>(store: Store, key: string, build: () => Promise<T | null>): Promise<T | null> {
+    const hit = store.cached<T>(key)
     if (hit && Date.now() - hit.at < FRESH_MS) return hit.value
     let task = this.running.get(key) as Promise<T | null> | undefined
     if (!task) {
       task = build()
         .then((value) => {
-          if (value !== null) this.deps.store.cache(key, value)
+          if (value !== null) store.cache(key, value)
           return value
         })
         .finally(() => this.running.delete(key))
@@ -170,9 +179,18 @@ export class MetaBuilder {
     const tmdbId = direct || (await this.title(type, id))?.tmdbId
     if (tmdbId) {
       const imdbId = direct ? undefined : id
-      return this.cached(`card:${type}:${tmdbId}`, () => this.buildCard(type, tmdbId, imdbId))
+      const card = await this.cached(this.deps.store, `card:${type}:${tmdbId}`, () =>
+        this.buildCard(type, tmdbId, imdbId),
+      )
+      // Gli altri addon si chiedono solo se manca qualcosa che si vede.
+      if (!card || CARD_FIELDS.every((f) => card[f]) || !this.hasMetaAddons(type)) return card
+      return this.cached(this.deps.own, `completa:${type}:${tmdbId}`, async () => {
+        const others = await this.addonMetas(type, str(card.id), this.waitMs)
+        const filled = CARD_FIELDS.map((f) => [f, card[f] || others.map((m) => str(m[f])).find(Boolean)])
+        return { ...card, ...Object.fromEntries(filled) }
+      })
     }
-    return this.cached(`other:${type}:${id}`, async () => {
+    return this.cached(this.deps.own, `other:${type}:${id}`, async () => {
       const others = await this.addonMetas(type, id)
       return others.sort((a, b) => objs(b.videos).length - objs(a.videos).length)[0] ?? null
     })
@@ -189,8 +207,13 @@ export class MetaBuilder {
 
   /** Gli episodi di una stagione sola. */
   async season(id: string, season: number): Promise<Json | null> {
-    const videos = (await this.videos(id)) ?? objs((await this.card('series', id))?.videos)
+    const videos: Json[] =
+      (await this.videos(id))?.map((v) => ({ ...v })) ?? objs((await this.card('series', id))?.videos)
     return { id, type: 'series', videos: videos.filter((v) => num(v.season) === season) }
+  }
+
+  private hasMetaAddons(type: MediaType): boolean {
+    return this.deps.addons().some((a) => a.manifest?.metaTypes.includes(type))
   }
 
   private title(type: MediaType, id: string): Promise<TitleInfo | null> {
@@ -235,9 +258,6 @@ export class MetaBuilder {
     const imdbId = imdbHint ?? (str(o.imdb_id) || str(obj(o.external_ids).imdb_id) || undefined)
     const metaId = imdbId ?? `tmdb:${tmdbId}`
     const others = await (early ?? this.cinemeta(type, imdbId))
-    // Gli altri addon si aspettano solo se a TMDB manca qualcosa che si vede.
-    if (!str(o.poster_path) || !str(o.backdrop_path) || !pickLogo(o) || !pickOverview(o))
-      others.push(...(await this.addonMetas(type, metaId, this.waitMs)))
     const seasons = realSeasons(o)
     const credits = obj(o.credits)
     const cast = objs(credits.cast).slice(0, 24)
@@ -322,21 +342,25 @@ export class MetaBuilder {
   }
 
   /** Gli episodi nel formato Stremio; `null` se TMDB non conosce la serie. */
-  private async videos(id: string): Promise<Json[] | null> {
+  private async videos(id: string): Promise<(Episode & { id: string })[] | null> {
     const title = await this.title('series', id)
     if (!title) return null
     const metaId = title.imdbId ?? `tmdb:${title.tmdbId}`
-    return this.cached(`videos:${title.tmdbId}`, async () => {
-      const othersSoon = this.addonMetas('series', metaId)
+    const videos = await this.cached(this.deps.store, `videos:${title.tmdbId}`, async () => {
       const o = await this.deps.tmdb.details('series', title.tmdbId)
       const episodes = await this.episodes(title.tmdbId, realSeasons(o), str(o.poster_path))
-      // Gli altri addon si aspettano solo se manca qualcosa.
-      if (episodes.some(incomplete)) fillEpisodes(episodes, await othersSoon)
+      if (episodes.some(incomplete)) fillEpisodes(episodes, await this.cinemeta('series', title.imdbId))
       return episodes.map((e) => ({
         id: `${metaId}:${e.season}:${e.episode}`,
         ...e,
         available: Boolean(e.released && Date.parse(e.released) <= Date.now()),
       }))
+    })
+    if (!videos?.some(incomplete) || !this.hasMetaAddons('series')) return videos
+    return this.cached(this.deps.own, `completa-videos:${title.tmdbId}`, async () => {
+      const filled = videos.map((v) => ({ ...v }))
+      fillEpisodes(filled, await this.addonMetas('series', metaId, 8_000))
+      return filled
     })
   }
 

@@ -30,6 +30,8 @@ let type = 'movie'
 /** La riga aperta: `tipo:id`. */
 let open
 let failure = ''
+/** Il profilo su cui si sta lavorando: resta anche ricaricando la pagina. */
+let profile = sessionStorage.getItem('profilo') ?? 'io'
 let timer
 
 /** Un elemento DOM: i testi passano sempre da textContent, perché i nomi li scrivono gli addon. */
@@ -55,7 +57,7 @@ const toggle = (label, checked, onchange) =>
   })
 
 async function call(method, path, body) {
-  const response = await fetch(path, {
+  const response = await fetch(`${path}${path.includes('?') ? '&' : '?'}profilo=${profile}`, {
     method,
     headers: body ? { 'content-type': 'application/json' } : {},
     body: body && JSON.stringify(body),
@@ -67,16 +69,63 @@ async function call(method, path, body) {
 
 /** Manda una modifica e ridisegna con lo stato che risponde il server. */
 async function change(method, path, body = {}) {
+  const asked = profile
   try {
     const answer = await call(method, path, body)
     failure = ''
-    if (answer.rows) state = answer
-    else state = await call('GET', '/api/state')
+    // Nel frattempo si può essere passati a un altro profilo.
+    if (profile !== asked) return
+    state = answer
+    select(answer.profile)
   } catch (error) {
     failure = `Non salvato: ${error.message}`
   }
   render()
   schedule()
+}
+
+function select(id) {
+  profile = id
+  sessionStorage.setItem('profilo', id)
+}
+
+/** Passa a un altro profilo, con le sezioni chiuse. */
+async function openProfile(id) {
+  select(id)
+  open = undefined
+  for (const section of document.querySelectorAll('.section')) section.open = false
+  state = undefined
+  await poll()
+}
+
+const mine = () => state.profiles.find((p) => p.id === state.profile)
+
+function renderProfiles() {
+  $('profiles').replaceChildren(
+    ...state.profiles.map((p) =>
+      el(
+        'button',
+        { type: 'button', 'aria-pressed': String(p.id === state.profile), onclick: () => openProfile(p.id) },
+        p.name,
+      ),
+    ),
+    el(
+      'button',
+      {
+        type: 'button',
+        className: 'new',
+        onclick: async () => {
+          const name = prompt('Di chi è il nuovo profilo?')?.trim()
+          if (!name) return
+          for (const section of document.querySelectorAll('.section')) section.open = false
+          open = undefined
+          await change('POST', '/api/profiles', { name })
+          $('s-account').open = true
+        },
+      },
+      '+ Nuovo profilo',
+    ),
+  )
 }
 
 const saveRows = (rows) =>
@@ -149,20 +198,26 @@ function accountItem() {
       ),
     )
   }
+  const { owner, name } = mine()
   if (nuvio.login?.status === 'attesa') {
+    const { code, url } = nuvio.login
     return el(
       'div',
       { className: 'body' },
-      el('p', { className: 'sub' }, 'Apri Nuvio e conferma questo codice:'),
-      el('div', { className: 'code' }, nuvio.login.code),
+      el(
+        'p',
+        { className: 'sub' },
+        owner
+          ? 'Apri Nuvio e conferma questo codice:'
+          : `${name} deve aprire il link col proprio account Nuvio e confermare il codice, entro pochi minuti:`,
+      ),
+      el('div', { className: 'code' }, code),
       el(
         'div',
         { className: 'actions' },
-        el(
-          'a',
-          { className: 'button', href: nuvio.login.url, target: '_blank', rel: 'noopener' },
-          'Apri Nuvio',
-        ),
+        owner
+          ? el('a', { className: 'button', href: url, target: '_blank', rel: 'noopener' }, 'Apri Nuvio')
+          : shareButton('Manda il link', `Conferma il codice ${code} su Nuvio: ${url}`),
       ),
     )
   }
@@ -178,7 +233,7 @@ function accountItem() {
         { className: nuvio.error || nuvio.login ? 'sub bad' : 'sub' },
         nuvio.login
           ? `Codice ${nuvio.login.status}: riprova`
-          : (nuvio.error ?? 'Serve per leggere i tuoi addon'),
+          : (nuvio.error ?? `Serve per leggere ${owner ? 'i tuoi addon' : `gli addon di ${name}`}`),
       ),
     ),
     el(
@@ -189,43 +244,88 @@ function accountItem() {
   )
 }
 
-function renderAccount() {
-  const { linked, error } = state.nuvio
-  summary(
-    'account',
-    error ? 'Da ricollegare' : linked ? 'Collegato' : 'Da collegare',
-    !linked || Boolean(error),
+/** Manda un testo con il menu di condivisione del telefono; dove non c'è, lo copia. */
+function shareButton(label, text) {
+  return el(
+    'button',
+    {
+      type: 'button',
+      className: 'main',
+      onclick: async (e) => {
+        const button = e.target
+        try {
+          if (navigator.share) await navigator.share({ text })
+          else {
+            await navigator.clipboard.writeText(text)
+            button.textContent = 'Copiato'
+          }
+        } catch (error) {
+          // Chiudere il menu senza scegliere non è un errore.
+          if (error.name !== 'AbortError') button.textContent = 'Copia a mano'
+        }
+      },
+    },
+    label,
   )
-  $('account').replaceChildren(
-    el('div', { className: 'item' }, accountItem()),
+}
+
+function addressItem({ owner, name }) {
+  const about = owner
+    ? 'Indirizzo da aggiungere su Nuvio. Chi lo conosce può usarlo.'
+    : `Indirizzo che ${name} deve aggiungere sul suo Nuvio. Vale solo per questo profilo.`
+  const renew = () =>
+    confirm('L’indirizzo di adesso smette di funzionare e va sostituito su Nuvio. Continuare?') &&
+    change('POST', '/api/profile/secret')
+  return el(
+    'div',
+    { className: 'item body' },
+    el('p', { className: 'sub' }, about),
+    el('div', { className: 'url' }, state.manifestUrl),
     el(
       'div',
-      { className: 'item body' },
-      el('p', { className: 'sub' }, 'Indirizzo da aggiungere su Nuvio. Chi lo conosce può usarlo.'),
-      el('div', { className: 'url' }, state.manifestUrl),
+      { className: 'actions' },
+      shareButton(owner ? 'Condividi o copia' : 'Manda l’indirizzo', state.manifestUrl),
+      el('button', { type: 'button', onclick: renew }, 'Cambia indirizzo'),
+    ),
+    !state.tmdb && el('p', { className: 'bad' }, 'Manca la chiave TMDB: niente testi in italiano né filtro.'),
+  )
+}
+
+function profileItem({ owner, name }) {
+  const remove = () =>
+    confirm(`Eliminare il profilo ${name}? Le sue righe e il suo indirizzo non funzioneranno più.`) &&
+    change('DELETE', '/api/profile')
+  return el(
+    'div',
+    { className: 'item body' },
+    el(
+      'label',
+      { className: 'field' },
+      'Nome del profilo',
+      el('input', {
+        value: name,
+        maxLength: 40,
+        onchange: (e) => e.target.value.trim() && change('PUT', '/api/profile', { name: e.target.value }),
+      }),
+    ),
+    !owner &&
       el(
         'div',
         { className: 'actions' },
-        el(
-          'button',
-          {
-            type: 'button',
-            onclick: async (e) => {
-              const button = e.target
-              try {
-                await navigator.clipboard.writeText(state.manifestUrl)
-                button.textContent = 'Copiato'
-              } catch {
-                button.textContent = 'Copia a mano'
-              }
-            },
-          },
-          'Copia',
-        ),
+        el('button', { type: 'button', className: 'danger', onclick: remove }, 'Elimina profilo'),
       ),
-      !state.tmdb &&
-        el('p', { className: 'bad' }, 'Manca la chiave TMDB: niente testi in italiano né filtro.'),
-    ),
+  )
+}
+
+function renderAccount() {
+  const { linked, error } = state.nuvio
+  const who = mine()
+  const text = error ? 'Da ricollegare' : linked ? 'Collegato' : 'Da collegare'
+  summary('account', text, !linked || Boolean(error))
+  $('account').replaceChildren(
+    el('div', { className: 'item' }, accountItem()),
+    addressItem(who),
+    profileItem(who),
   )
 }
 
@@ -450,6 +550,7 @@ function renderLanguages() {
 }
 
 function render() {
+  renderProfiles()
   renderStatus()
   renderAccount()
   renderRows()
@@ -473,10 +574,15 @@ function schedule() {
 }
 
 async function poll() {
+  clearTimeout(timer)
+  const asked = profile
   let next
   try {
     next = await call('GET', '/api/state')
+    if (profile !== asked) return
   } catch (error) {
+    // Il profilo è stato eliminato da un'altra parte.
+    if (error.message === 'profilo sconosciuto' && profile !== 'io') return openProfile('io')
     $('status').textContent = `Il server non risponde: ${error.message}`
     $('status').classList.add('bad')
     schedule()
