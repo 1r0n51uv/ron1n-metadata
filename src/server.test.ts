@@ -11,6 +11,8 @@ const service = new Service(
     DATA_DIR: ':memory:',
     ADDON_SECRET: 'segreto',
     PUBLIC_URL: 'https://metadata.it/',
+    TMDB_API_KEY: 'k',
+    TMDB_API_URL: 'https://tmdb.it',
     ADDONS: `https://a.it/${CHIAVE}/manifest.json https://b.it/manifest.json https://metadata.it/a/segreto/manifest.json`,
   }),
   async (url) => {
@@ -18,6 +20,17 @@ const service = new Service(
       return { id: 'a', name: 'A', catalogs: [{ type: 'movie', id: 'trending', name: 'Trending' }] }
     if (url === `https://a.it/${CHIAVE}/catalog/movie/trending.json`)
       return { metas: [{ id: 'tt1', name: 'Uno' }] }
+    const { hostname, pathname } = new URL(url)
+    if (hostname === 'tmdb.it' && /^\/(tv|movie)\/\d+$/.test(pathname)) {
+      const simile = (id: number, lang: string) => ({
+        id,
+        name: lang,
+        original_language: lang,
+        poster_path: '/p',
+      })
+      const results = [simile(8, 'ja'), simile(9, 'zh'), simile(10, 'en')]
+      return { id: 7, name: 'Anime', original_language: 'ja', recommendations: { results } }
+    }
     throw new Error('HTTP 401')
   },
 )
@@ -59,6 +72,15 @@ describe('addon', () => {
     ])
     const next = await fetch(`${base}/a/segreto/catalog/movie/tendenza/skip=100.json`)
     expect(obj(await next.json()).metas).toEqual([])
+  })
+
+  it('tra i simili tiene la lingua del titolo aperto anche se è nascosta', async () => {
+    const before = service.hiddenLanguages
+    service.hiddenLanguages = ['ja', 'zh']
+    const response = await fetch(`${base}/a/segreto/meta/series/tmdb:7/solo=scheda.json`)
+    const { app_extras } = obj(obj(await response.json()).meta)
+    expect(objs(obj(app_extras).similar).map((s) => s.name)).toEqual(['ja', 'en'])
+    service.hiddenLanguages = before
   })
 
   it('senza segreto risponde 404', async () => {

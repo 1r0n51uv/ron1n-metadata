@@ -78,7 +78,8 @@ protocollo Stremio, che le altre app ignorano senza problemi:
 - [ ] `/meta/<tipo>/<id>/solo=titolo.json`: il titolo come in una riga.
 - [ ] `/catalog/movie/uscite.json`: i film in uscita in Italia, con la data.
 - [ ] Ogni titolo porta il suo numero TMDB in `app_extras.tmdbId`.
-- [ ] Simili e uscite rispettano le lingue nascoste.
+- [ ] Simili e uscite rispettano le lingue nascoste, tranne quella del titolo
+      aperto: tra i simili di un anime restano gli anime.
 
 ### META-005 · Indirizzo protetto
 
