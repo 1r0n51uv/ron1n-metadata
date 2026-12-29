@@ -1,7 +1,16 @@
-import { type Json, num, obj, objs, str } from './http.js'
+import { arr, type Json, num, obj, objs, str } from './http.js'
 import type { Store } from './store.js'
 import type { StremioClient } from './stremio.js'
-import { backdrop, image, pickLogo, pickName, pickOverview, poster, type Tmdb } from './tmdb.js'
+import {
+  backdrop,
+  image,
+  pickLogo,
+  pickName,
+  pickOverview,
+  poster,
+  type TitleInfo,
+  type Tmdb,
+} from './tmdb.js'
 import type { Addon, MediaType } from './types.js'
 
 export const FRESH_MS = 12 * 3_600_000
@@ -41,12 +50,17 @@ interface Episode {
   seasonPoster?: string
 }
 
+const incomplete = (e: Episode) => !e.overview || !e.thumbnail || isGeneric(e.title)
+
+/** Le stagioni vere: senza gli speciali e senza quelle annunciate ma vuote. */
+const realSeasons = (o: Json) =>
+  objs(o.seasons).filter((s) => num(s.season_number) > 0 && num(s.episode_count) > 0)
+
 /**
  * Completa gli episodi con le schede degli altri addon. Le stagioni non sono divise allo stesso modo
  * ovunque: si copia solo da una stagione con lo stesso numero di episodi.
  */
 export function fillEpisodes(episodes: Episode[], metas: Json[]): void {
-  const incomplete = (e: Episode) => !e.overview || !e.thumbnail || isGeneric(e.title)
   const count = (list: { season: unknown }[], season: number) =>
     list.filter((v) => num(v.season) === season).length
   for (const meta of metas) {
@@ -70,87 +84,166 @@ export function fillEpisodes(episodes: Episode[], metas: Json[]): void {
   }
 }
 
+/** Una riga di «simili» o di uscite, dai dati ridotti che TMDB dà negli elenchi. */
+export function listItem(o: Json, type: MediaType): Json {
+  const date = str(o.release_date) || str(o.first_air_date)
+  const vote = num(o.vote_average)
+  return {
+    id: `tmdb:${num(o.id)}`,
+    type,
+    name: str(o.title) || str(o.name),
+    poster: poster(o.poster_path),
+    posterShape: 'poster',
+    background: backdrop(o.backdrop_path),
+    description: str(o.overview) || undefined,
+    releaseInfo: date.slice(0, 4) || undefined,
+    released: isoDate(date),
+    language: str(o.original_language),
+    app_extras: {
+      tmdbId: num(o.id),
+      ...(vote > 0 ? { ratings: { tmdb: { rating: vote.toFixed(1) } } } : {}),
+    },
+  }
+}
+
+/** I consigli di TMDB, o i simili per genere; senza il titolo stesso e chi non ha locandina. */
+function similar(o: Json, type: MediaType): Json[] {
+  const list = (key: string) =>
+    objs(obj(o[key]).results).filter((t) => num(t.id) !== num(o.id) && str(t.poster_path))
+  const recommended = list('recommendations')
+  return (recommended.length > 0 ? recommended : list('similar')).slice(0, 20).map((t) => listItem(t, type))
+}
+
+const airing = (value: unknown): Json | undefined => {
+  const e = obj(value)
+  if (!str(e.air_date)) return undefined
+  return {
+    season: num(e.season_number),
+    episode: num(e.episode_number),
+    name: str(e.name),
+    date: str(e.air_date),
+  }
+}
+
+interface MetaDeps {
+  stremio: StremioClient
+  tmdb: Tmdb
+  store: Store
+  addons: () => Addon[]
+  /** Quanto si aspettano gli altri addon per la scheda: danno solo il voto IMDb e i ripieghi. */
+  waitMs?: number
+}
+
 export class MetaBuilder {
-  private readonly running = new Map<string, Promise<Json | null>>()
+  private readonly running = new Map<string, Promise<unknown>>()
 
-  constructor(
-    private readonly deps: { stremio: StremioClient; tmdb: Tmdb; store: Store; addons: () => Addon[] },
-  ) {}
+  constructor(private readonly deps: MetaDeps) {}
 
-  /** La scheda: subito quella salvata, che se è vecchia si rifà in sottofondo. `null` se non esiste. */
-  async get(type: MediaType, id: string): Promise<Json | null> {
-    const key = `meta:${type}:${id}`
-    const hit = this.deps.store.cached<Json>(key)
+  /** La copia salvata, che se è vecchia si rifà in sottofondo; senza copia si costruisce. */
+  private async cached<T>(key: string, build: () => Promise<T | null>): Promise<T | null> {
+    const hit = this.deps.store.cached<T>(key)
     if (hit && Date.now() - hit.at < FRESH_MS) return hit.value
-    let build = this.running.get(key)
-    if (!build) {
-      build = this.build(type, id)
-        .then((meta) => {
-          if (meta) this.deps.store.cache(key, meta)
-          return meta
+    let task = this.running.get(key) as Promise<T | null> | undefined
+    if (!task) {
+      task = build()
+        .then((value) => {
+          if (value !== null) this.deps.store.cache(key, value)
+          return value
         })
         .finally(() => this.running.delete(key))
-      this.running.set(key, build)
+      this.running.set(key, task)
     }
-    if (!hit) return build
-    build.catch(() => undefined)
+    if (!hit) return task
+    task.catch(() => undefined)
     return hit.value
   }
 
-  /** Le schede degli addon che le danno, più Cinemeta; chi non risponde si salta. */
-  private async addonMetas(type: MediaType, id: string): Promise<Json[]> {
+  /** La scheda senza gli episodi: poche righe, si può chiedere a ogni spostamento sulla TV. */
+  async card(type: MediaType, id: string): Promise<Json | null> {
+    const title = await this.title(type, id)
+    // La stessa scheda per `tt…` e `tmdb:…`.
+    if (title) return this.cached(`card:${type}:${title.tmdbId}`, () => this.buildCard(type, title))
+    return this.cached(`other:${type}:${id}`, async () => {
+      const others = await this.addonMetas(type, id)
+      return others.sort((a, b) => objs(b.videos).length - objs(a.videos).length)[0] ?? null
+    })
+  }
+
+  /** La scheda completa del protocollo Stremio. */
+  async get(type: MediaType, id: string): Promise<Json | null> {
+    const [card, videos] = await Promise.all([
+      this.card(type, id),
+      type === 'series' ? this.videos(id) : undefined,
+    ])
+    return card && videos ? { ...card, videos } : card
+  }
+
+  /** Gli episodi di una stagione sola. */
+  async season(id: string, season: number): Promise<Json | null> {
+    const videos = (await this.videos(id)) ?? objs((await this.card('series', id))?.videos)
+    return { id, type: 'series', videos: videos.filter((v) => num(v.season) === season) }
+  }
+
+  private title(type: MediaType, id: string): Promise<TitleInfo | null> {
+    return this.deps.tmdb.available ? this.deps.tmdb.title(type, id) : Promise.resolve(null)
+  }
+
+  /** Le schede degli addon che le danno, più Cinemeta; chi non risponde entro `waitMs` si salta. */
+  private async addonMetas(type: MediaType, id: string, waitMs?: number): Promise<Json[]> {
     const bases = this.deps
       .addons()
       .filter((a) => a.manifest?.metaTypes.includes(type))
       .map((a) => a.base)
-    const all = [...new Set([...bases, CINEMETA])]
-    const found = await Promise.all(
-      all.map((base) => this.deps.stremio.meta(base, type, id).catch(() => ({}))),
+    const found: (Json | undefined)[] = []
+    const all = Promise.all(
+      [...new Set([...bases, CINEMETA])].map(async (base, i) => {
+        found[i] = await this.deps.stremio.meta(base, type, id).catch(() => undefined)
+      }),
     )
-    return found.filter((m) => str((m as Json).name))
+    let timer: NodeJS.Timeout | undefined
+    const late = new Promise(
+      (resolve) => (timer = waitMs === undefined ? undefined : setTimeout(resolve, waitMs)),
+    )
+    await Promise.race([all, late])
+    clearTimeout(timer)
+    return found.filter((m): m is Json => str(m?.name) !== '')
   }
 
-  private async build(type: MediaType, id: string): Promise<Json | null> {
-    const { tmdb } = this.deps
-    const othersSoon = this.addonMetas(type, id)
-    const title = await tmdb.title(type, id).catch(() => null)
-    if (!title) {
-      // TMDB non lo conosce: la scheda dell'addon con più episodi.
-      const others = await othersSoon
-      return others.sort((a, b) => objs(b.videos).length - objs(a.videos).length)[0] ?? null
-    }
+  private async buildCard(type: MediaType, title: TitleInfo): Promise<Json> {
     const metaId = title.imdbId ?? `tmdb:${title.tmdbId}`
-    const [o, others] = await Promise.all([tmdb.details(type, title.tmdbId), othersSoon])
-    const seasons = objs(o.seasons).filter((s) => num(s.season_number) > 0 && num(s.episode_count) > 0)
-    const episodes = type === 'series' ? await this.episodes(title.tmdbId, seasons, str(o.poster_path)) : []
-    fillEpisodes(episodes, others)
-
+    const [o, others] = await Promise.all([
+      this.deps.tmdb.details(type, title.tmdbId),
+      this.addonMetas(type, metaId, this.deps.waitMs ?? 1_500),
+    ])
+    const seasons = realSeasons(o)
     const credits = obj(o.credits)
     const cast = objs(credits.cast).slice(0, 24)
     const directors =
       type === 'movie' ? objs(credits.crew).filter((c) => c.job === 'Director') : objs(o.created_by)
-    const imdbRating = others.map((m) => str(m.imdbRating)).find(Boolean)
+    const fromOthers = (field: string) => others.map((m) => str(m[field])).find(Boolean)
+    const imdbRating = fromOthers('imdbRating')
     const genres = objs(o.genres).map((g) => str(g.name))
     const cert = certification(o, type)
     const first = str(o.release_date) || str(o.first_air_date)
     const ended = ['Ended', 'Canceled'].includes(str(o.status))
-    const lastYear = str(o.last_air_date).slice(0, 4)
-    const years = type === 'movie' ? first.slice(0, 4) : `${first.slice(0, 4)}-${ended ? lastYear : ''}`
+    const lastYear = ended ? str(o.last_air_date).slice(0, 4) : ''
+    const countries = objs(o.production_countries).map((c) => str(c.iso_3166_1))
     const trailers = objs(obj(o.videos).results)
       .filter((v) => v.site === 'YouTube' && ['Trailer', 'Teaser'].includes(str(v.type)))
       .sort(
         (a, b) =>
+          Number(b.type === 'Trailer') - Number(a.type === 'Trailer') ||
           Number(b.iso_639_1 === 'it') - Number(a.iso_639_1 === 'it') ||
-          Number(b.type === 'Trailer') - Number(a.type === 'Trailer'),
+          Number(b.official === true) - Number(a.official === true),
       )
       .slice(0, 5)
-    const fromOthers = (field: string) => others.map((m) => str(m[field])).find(Boolean)
     const vote = num(o.vote_average)
 
     return {
       id: metaId,
       type,
       name: pickName(o),
+      tagline: str(o.tagline) || undefined,
       poster: poster(o.poster_path) ?? fromOthers('poster'),
       posterShape: 'poster',
       background: backdrop(o.backdrop_path) ?? fromOthers('background'),
@@ -162,6 +255,7 @@ export class MetaBuilder {
       status: str(o.status) || undefined,
       ageRating: cert,
       app_extras: {
+        tmdbId: title.tmdbId,
         cast: cast.map((c) => person(c, '')),
         directors: directors.map((d) => person(d, type === 'movie' ? 'Regia' : 'Ideazione')),
         writers: [],
@@ -170,13 +264,22 @@ export class MetaBuilder {
           ...(vote > 0 ? { tmdb: { rating: vote.toFixed(1), votes: num(o.vote_count) } } : {}),
           ...(imdbRating ? { imdb: { rating: imdbRating } } : {}),
         },
+        similar: similar(o, type),
         ...(type === 'series'
-          ? { seasonPosters: seasons.map((s) => poster(s.poster_path) ?? poster(o.poster_path) ?? null) }
+          ? {
+              seasonPosters: seasons.map((s) => poster(s.poster_path) ?? poster(o.poster_path) ?? null),
+              seasons: seasons.map((s) => ({
+                number: num(s.season_number),
+                name: str(s.name),
+                episodes: num(s.episode_count),
+                poster: poster(s.poster_path),
+              })),
+              lastEpisode: airing(o.last_episode_to_air),
+              nextEpisode: airing(o.next_episode_to_air),
+            }
           : {}),
       },
-      country: objs(o.production_countries)
-        .map((c) => str(c.iso_3166_1))
-        .join(', '),
+      country: (countries.length > 0 ? countries : arr(o.origin_country).map(str)).join(', '),
       language: str(o.original_language),
       trailers: trailers.map((v) => ({ source: str(v.key), type: 'Trailer' })),
       links: genres.map((name) => ({
@@ -184,24 +287,34 @@ export class MetaBuilder {
         category: 'genre',
         url: `stremio:///discover/${type}?genre=${encodeURIComponent(name)}`,
       })),
-      releaseInfo: years,
+      releaseInfo: type === 'movie' ? first.slice(0, 4) : `${first.slice(0, 4)}-${lastYear}`,
       released: isoDate(first),
-      runtime: minutes(o.runtime),
+      runtime: minutes(o.runtime) ?? minutes(arr(o.episode_run_time)[0]),
       imdbRating,
-      ...(type === 'series'
-        ? {
-            videos: episodes.map((e) => ({
-              id: `${metaId}:${e.season}:${e.episode}`,
-              ...e,
-              available: Boolean(e.released && Date.parse(e.released) <= Date.now()),
-            })),
-          }
-        : {}),
       behaviorHints: {
         defaultVideoId: type === 'movie' ? metaId : undefined,
         hasScheduledVideos: type === 'series' && !ended,
       },
     }
+  }
+
+  /** Gli episodi nel formato Stremio; `null` se TMDB non conosce la serie. */
+  private async videos(id: string): Promise<Json[] | null> {
+    const title = await this.title('series', id)
+    if (!title) return null
+    const metaId = title.imdbId ?? `tmdb:${title.tmdbId}`
+    return this.cached(`videos:${title.tmdbId}`, async () => {
+      const othersSoon = this.addonMetas('series', metaId)
+      const o = await this.deps.tmdb.details('series', title.tmdbId)
+      const episodes = await this.episodes(title.tmdbId, realSeasons(o), str(o.poster_path))
+      // Gli altri addon si aspettano solo se manca qualcosa.
+      if (episodes.some(incomplete)) fillEpisodes(episodes, await othersSoon)
+      return episodes.map((e) => ({
+        id: `${metaId}:${e.season}:${e.episode}`,
+        ...e,
+        available: Boolean(e.released && Date.parse(e.released) <= Date.now()),
+      }))
+    })
   }
 
   /** Tutti gli episodi, in italiano e dove manca in inglese. */

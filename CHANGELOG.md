@@ -6,4 +6,5 @@ alla PR.
 
 ## 2026-12-29
 
+- Fornitore unico anche per ron1n-tvOS: scheda leggera, una stagione alla volta, titoli simili, ultimo e prossimo episodio, film in uscita ([#2](https://github.com/1r0n51uv/ron1n-metadata/pull/2))
 - Prima versione: cataloghi degli addon di Nuvio uniti senza doppioni, lingue nascoste, schede complete in italiano e paginetta per regolare tutto ([#1](https://github.com/1r0n51uv/ron1n-metadata/pull/1))

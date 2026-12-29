@@ -45,6 +45,7 @@ export function enrich(item: RawItem, info: TitleInfo | null): RowItem {
     genres: info.genres,
     rating: info.rating,
     lang: info.lang,
+    tmdbId: info.tmdbId,
   }
 }
 
@@ -123,7 +124,8 @@ export function visible(items: RowItem[], hiddenLanguages: string[]): RowItem[] 
 }
 
 /** Un titolo nel formato del protocollo Stremio. */
-export function toMetaPreview({ lang: _lang, rating, ...item }: RowItem): Record<string, unknown> {
-  const extras = rating ? { app_extras: { ratings: { tmdb: { rating } } } } : {}
+export function toMetaPreview({ lang: _lang, rating, tmdbId, ...item }: RowItem): Record<string, unknown> {
+  // Le app che conoscono TMDB aprono la scheda senza cercare di nuovo il titolo.
+  const extras = tmdbId ? { app_extras: { tmdbId, ...(rating && { ratings: { tmdb: { rating } } }) } } : {}
   return { ...item, posterShape: 'poster', ...extras }
 }
