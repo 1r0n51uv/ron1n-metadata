@@ -5,6 +5,10 @@ export class HttpError extends Error {
   }
 }
 
+const UNREACHABLE = ['non raggiungibile', 'non risponde']
+/** L'errore è della rete, non una risposta: può passare da solo. */
+export const isNetworkError = (message: string | undefined) => UNREACHABLE.includes(message ?? '')
+
 export interface FetchOptions {
   method?: string
   headers?: Record<string, string>

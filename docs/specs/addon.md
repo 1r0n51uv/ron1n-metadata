@@ -39,6 +39,8 @@ Accettazione:
 - [ ] Le scelte restano se un addon viene riconfigurato e cambia indirizzo.
 - [ ] Le righe si aggiornano ogni 3 ore in sottofondo; se un addon cade vale
       l'ultima copia.
+- [ ] Senza rete, come subito dopo un riavvio, si riprova dopo un minuto e poi
+      sempre più di rado, senza aspettare il giro dopo.
 
 ### META-003 · Lingue nascoste
 
