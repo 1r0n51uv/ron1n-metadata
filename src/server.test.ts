@@ -94,6 +94,13 @@ describe('addon', () => {
   })
 })
 
+it('la pagina chiede script e stile con la loro impronta', async () => {
+  const html = await (await fetch(base)).text()
+  const files = [...html.matchAll(/"(\/(?:app\.js|style\.css)\?v=[0-9a-f]{12})"/g)].map((m) => m[1])
+  expect(files).toHaveLength(2)
+  for (const file of files) expect((await fetch(base + file)).status).toBe(200)
+})
+
 describe('api', () => {
   it('non rivela gli indirizzi degli addon, mostra gli errori e non legge sé stesso', async () => {
     const text = await (await fetch(`${base}/api/state`)).text()

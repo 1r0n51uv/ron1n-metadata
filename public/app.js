@@ -453,8 +453,16 @@ function schedule() {
 }
 
 async function poll() {
+  let next
   try {
-    const next = await call('GET', '/api/state')
+    next = await call('GET', '/api/state')
+  } catch (error) {
+    $('status').textContent = `Il server non risponde: ${error.message}`
+    $('status').classList.add('bad')
+    schedule()
+    return
+  }
+  try {
     failure = ''
     // Ridisegnare mentre si scrive o si sceglie farebbe perdere il campo.
     const busy = ['INPUT', 'SELECT'].includes(document.activeElement?.tagName) || open !== undefined
@@ -470,7 +478,7 @@ async function poll() {
       if (changed) renderAccount()
     }
   } catch (error) {
-    $('status').textContent = `Il server non risponde: ${error.message}`
+    $('status').textContent = `Errore nella pagina, prova a ricaricarla: ${error.message}`
     $('status').classList.add('bad')
   }
   schedule()
