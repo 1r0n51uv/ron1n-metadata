@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#000000" />
+    <title>ron1n Metadata</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Metadata</h1>
+        <button id="refresh" type="button">Aggiorna</button>
+      </header>
+      <p id="status" role="status">Carico…</p>
+
+      <section aria-labelledby="t-account">
+        <h2 id="t-account">Account e indirizzo</h2>
+        <div id="account" class="group"></div>
+      </section>
+
+      <section aria-labelledby="t-rows">
+        <h2 id="t-rows">Righe</h2>
+        <div class="tabs" role="group" aria-label="Tipo di righe">
+          <button type="button" data-type="movie" aria-pressed="true">Film</button>
+          <button type="button" data-type="series" aria-pressed="false">Serie</button>
+        </div>
+        <div id="rows" class="group"></div>
+        <details id="off">
+          <summary></summary>
+          <div id="rows-off" class="group"></div>
+        </details>
+      </section>
+
+      <section aria-labelledby="t-addons">
+        <h2 id="t-addons">Addon</h2>
+        <div id="addons" class="group"></div>
+        <p class="note">
+          Su Nuvio lascia acceso solo ron1n Metadata per i cataloghi: gli altri si leggono anche da spenti.
+          Tieni accesi quelli delle fonti e dei sottotitoli.
+        </p>
+      </section>
+
+      <section aria-labelledby="t-languages">
+        <h2 id="t-languages">Lingue nascoste</h2>
+        <div id="languages" class="chips"></div>
+        <p class="note">I titoli girati in queste lingue non compaiono nelle righe. La ricerca li trova.</p>
+      </section>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,84 @@
+import { arr, type FetchJson, type Json, obj, objs, str } from './http.js'
+import { type AddonManifest, MEDIA_TYPES, type MediaType, type RawItem, type SourceCatalog } from './types.js'
+
+/** Accetta `stremio://…`, `https://…/manifest.json` e l'indirizzo base. */
+export const normalizeBase = (url: string): string =>
+  url
+    .trim()
+    .replace(/^(stremio|nuvio):\/\//, 'https://')
+    .replace(/\/manifest\.json$/, '')
+    .replace(/\/+$/, '')
+
+const isMedia = (value: unknown): value is MediaType => MEDIA_TYPES.includes(value as MediaType)
+
+/** Un catalogo del manifest, o `undefined` se non può essere una riga (chiede la ricerca o un id). */
+function parseCatalog(c: Json): SourceCatalog | undefined {
+  const id = str(c.id)
+  if (!id || !isMedia(c.type)) return undefined
+  const extras = objs(c.extra)
+  const required = new Set([
+    ...arr(c.extraRequired).map(str),
+    ...extras.filter((e) => e.isRequired === true).map((e) => str(e.name)),
+  ])
+  const values: string[] = []
+  for (const name of required) {
+    const extra = extras.find((e) => e.name === name) ?? {}
+    const value = str(extra.default) || str(arr(extra.options)[0])
+    if (name === 'search' || !value) return undefined
+    values.push(`${name}=${encodeURIComponent(value)}`)
+  }
+  const skip = extras.some((e) => e.name === 'skip') || arr(c.extraSupported).includes('skip')
+  return { type: c.type, id, name: str(c.name) || id, skip, defaultExtra: values.join('&') }
+}
+
+export function parseManifest(json: unknown): AddonManifest {
+  const m = obj(json)
+  const id = str(m.id)
+  if (!id) throw new Error('manifest non valido')
+  const types = arr(m.types).filter(isMedia)
+  const meta = arr(m.resources).find((r) => r === 'meta' || obj(r).name === 'meta')
+  const metaTypes = meta === undefined ? [] : arr(obj(meta).types ?? types).filter(isMedia)
+  return {
+    id,
+    name: str(m.name) || id,
+    catalogs: objs(m.catalogs).flatMap((c) => parseCatalog(c) ?? []),
+    metaTypes,
+  }
+}
+
+export function parseItems(json: unknown, type: MediaType): RawItem[] {
+  return objs(obj(json).metas).flatMap((m) => {
+    const id = str(m.id) || str(m.imdb_id)
+    const name = str(m.name)
+    if (!id || !name) return []
+    return {
+      id,
+      type: isMedia(m.type) ? m.type : type,
+      name,
+      poster: str(m.poster) || undefined,
+      background: str(m.background) || undefined,
+      logo: str(m.logo) || undefined,
+      description: str(m.description) || undefined,
+      releaseInfo: str(m.releaseInfo) || str(m.year) || undefined,
+    }
+  })
+}
+
+export class StremioClient {
+  constructor(private readonly fetchJson: FetchJson) {}
+
+  async manifest(base: string): Promise<AddonManifest> {
+    return parseManifest(await this.fetchJson(`${base}/manifest.json`))
+  }
+
+  async catalog(base: string, catalog: SourceCatalog, skip = 0): Promise<RawItem[]> {
+    const extra = [catalog.defaultExtra, skip > 0 ? `skip=${skip}` : ''].filter(Boolean).join('&')
+    const path = `${base}/catalog/${catalog.type}/${encodeURIComponent(catalog.id)}`
+    return parseItems(await this.fetchJson(`${path}${extra && `/${extra}`}.json`), catalog.type)
+  }
+
+  async meta(base: string, type: MediaType, id: string): Promise<Json> {
+    const url = `${base}/meta/${type}/${encodeURIComponent(id)}.json`
+    return obj(obj(await this.fetchJson(url, { timeoutMs: 8_000 })).meta)
+  }
+}
