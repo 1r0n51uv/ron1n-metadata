@@ -1,0 +1,67 @@
+export type MediaType = 'movie' | 'series'
+
+export const MEDIA_TYPES: MediaType[] = ['movie', 'series']
+
+/** Un catalogo dichiarato dal manifest di un addon che può diventare (parte di) una riga. */
+export interface SourceCatalog {
+  type: MediaType
+  id: string
+  name: string
+  /** L'addon accetta `skip`, quindi si può chiedere la pagina dopo. */
+  skip: boolean
+  /** Parametri obbligatori con la prima opzione del manifest, es. `genre=2026`. */
+  defaultExtra: string
+}
+
+export interface AddonManifest {
+  id: string
+  name: string
+  catalogs: SourceCatalog[]
+  /** I tipi per cui l'addon dà schede; vuoto se non ne dà. */
+  metaTypes: MediaType[]
+}
+
+/** Un addon letto da Nuvio. `base` può contenere chiavi: non esce mai dal server. */
+export interface Addon {
+  key: string
+  base: string
+  name: string
+  host: string
+  enabledOnNuvio: boolean
+  manifest?: AddonManifest
+  error?: string
+}
+
+/** Un titolo come arriva dal catalogo di un addon. */
+export interface RawItem {
+  id: string
+  type: MediaType
+  name: string
+  poster?: string
+  background?: string
+  logo?: string
+  description?: string
+  releaseInfo?: string
+}
+
+/** Un titolo di una riga pronta. `lang` è la lingua originale, se TMDB conosce il titolo. */
+export interface RowItem extends RawItem {
+  genres?: string[]
+  /** Il voto di TMDB. */
+  rating?: string
+  lang?: string
+}
+
+export interface RowSource {
+  key: string
+  on: boolean
+}
+
+/** Una riga: uno o più cataloghi uniti. `id` è unico per tipo e non cambia mai. */
+export interface Row {
+  type: MediaType
+  id: string
+  name: string
+  on: boolean
+  sources: RowSource[]
+}

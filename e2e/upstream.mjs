@@ -1,0 +1,57 @@
+// Finti Nuvio, TMDB e addon per le prove: niente rete e niente chiavi vere.
+import { createServer } from 'node:http'
+
+const PORT = 4174
+const base = `http://localhost:${PORT}`
+let polls = 0
+
+const manifest = (id, name) => ({
+  id,
+  name,
+  types: ['series'],
+  resources: ['catalog'],
+  catalogs: [
+    { type: 'movie', id: 'trending', name: 'Trending' },
+    { type: 'movie', id: 'strani', name: `Consigli di ${name}` },
+  ],
+})
+const film = (n) => ({ id: `tt${n}`, type: 'movie', name: `Film ${n}`, poster: `${base}/p.png` })
+const title = (n) => ({
+  id: n,
+  title: `Titolo ${n}`,
+  original_language: n === 3 ? 'zh' : 'en',
+  external_ids: { imdb_id: `tt${n}` },
+})
+
+const routes = [
+  [/start_device_login/, () => [{ device_code: 'd', user_code: 'PROVA7', poll_interval_seconds: 1 }]],
+  [/poll_tv_login/, () => [{ status: ++polls > 1 ? 'approved' : 'pending' }]],
+  [/tv-logins-exchange/, () => ({ access_token: 'a', refresh_token: 'r', expires_in: 3600 })],
+  [/get_sync_owner/, () => 'io'],
+  [/sync_pull_profiles/, () => [{ profile_index: 1 }]],
+  [
+    /rest\/v1\/addons/,
+    () => [
+      { url: `${base}/uno/manifest.json`, name: 'Uno', enabled: false },
+      { url: `${base}/due/manifest.json`, name: 'Due', enabled: true },
+      { url: `${base}/rotto/manifest.json`, name: 'Rotto', enabled: true },
+    ],
+  ],
+  [/^\/uno\/manifest/, () => manifest('uno', 'Uno')],
+  [/^\/due\/manifest/, () => manifest('due', 'Due')],
+  [/^\/uno\/catalog/, () => ({ metas: [film(1), film(2), film(3)] })],
+  [/^\/due\/catalog/, () => ({ metas: [film(2), film(4)] })],
+  [/^\/3\/find\/tt(\d+)/, (m) => ({ movie_results: [{ id: Number(m[1]) }] })],
+  [/^\/3\/movie\/(\d+)/, (m) => title(Number(m[1]))],
+  [/^\/health/, () => ({ ok: true })],
+]
+
+createServer((req, res) => {
+  for (const [pattern, answer] of routes) {
+    const match = pattern.exec(req.url)
+    if (!match) continue
+    res.writeHead(200, { 'content-type': 'application/json' })
+    return res.end(JSON.stringify(answer(match)))
+  }
+  res.writeHead(401).end()
+}).listen(PORT)
