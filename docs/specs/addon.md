@@ -63,6 +63,8 @@ Accettazione:
 - [ ] Un titolo in un alfabeto non latino e senza traduzione ha il nome
       inglese.
 - [ ] Una scheda con stagioni mancanti non si salva.
+- [ ] Le schede dei titoli nelle righe si preparano in anticipo, dopo ogni
+      aggiornamento delle righe.
 - [ ] Se TMDB non conosce il titolo si usa la scheda di un addon.
 
 ### META-006 · Unico fornitore per ron1n-tvOS

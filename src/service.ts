@@ -43,6 +43,8 @@ export class Service {
   private lastSync?: number
   private refreshing?: Promise<void>
   private dirty = false
+  private preparing = false
+  private stopped = false
   private rowErrors = new Map<string, string[]>()
   private timers: NodeJS.Timeout[] = []
 
@@ -84,6 +86,7 @@ export class Service {
   }
 
   async stop(): Promise<void> {
+    this.stopped = true
     this.timers.forEach(clearInterval)
     this.dirty = false
     await this.refreshing
@@ -219,8 +222,27 @@ export class Service {
   private async refreshAll(): Promise<void> {
     await this.syncAddons()
     await mapLimit(this.shownRows(), 3, (row) => this.build(row))
+    // Le righe sono già usabili: le schede si preparano dopo, senza farle aspettare.
+    void this.prepareCards()
     this.store.prune(30 * 86_400_000)
     this.store.set('rows.refreshed', Date.now())
+  }
+
+  /** Prepara le schede dei titoli nelle righe, così sulla TV si aprono subito. Quelle recenti si saltano. */
+  private async prepareCards(): Promise<void> {
+    if (this.preparing || !this.tmdb.available) return
+    this.preparing = true
+    try {
+      const items = this.shownRows().flatMap((r) =>
+        visible(savedRow(this.store, r.type, r.id)?.value ?? [], this.hiddenLanguages),
+      )
+      const unique = [...new Map(items.map((i) => [`${i.type}:${i.id}`, i])).values()]
+      await mapLimit(unique, 4, (i) =>
+        this.stopped ? null : this.metas.card(i.type, i.id).catch(() => null),
+      )
+    } finally {
+      this.preparing = false
+    }
   }
 
   private async build(row: Row): Promise<void> {
@@ -244,7 +266,7 @@ export class Service {
   manifest(): Json {
     return {
       id: ADDON_ID,
-      version: '0.2.0',
+      version: '0.2.1',
       name: 'ron1n Metadata',
       description: 'I cataloghi dei tuoi addon uniti, con schede complete in italiano.',
       resources: ['catalog', { name: 'meta', types: MEDIA_TYPES, idPrefixes: ['tt', 'tmdb:'] }],
