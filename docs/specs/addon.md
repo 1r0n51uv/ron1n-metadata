@@ -1,0 +1,84 @@
+# Addon
+
+Prefisso ID: `META` · Label: `mod:addon`
+
+Prende il posto degli altri addon per cataloghi, ricerca e schede. Fonti
+video e sottotitoli non passano da qui: li danno gli addon di prima,
+direttamente alla TV, così i video partono anche a mini PC spento.
+
+## Requisiti
+
+### META-001 · Addon dall'account Nuvio
+
+Stato: in corso
+
+Accettazione:
+
+- [ ] L'account si collega dalla paginetta con un codice da confermare su
+      nuvio.tv, come la TV. Non si scrive mai sull'account.
+- [ ] Si leggono tutti gli addon del profilo, anche quelli spenti, ogni 30
+      minuti. Uno nuovo compare da solo.
+- [ ] Dalla paginetta si sceglie quali usare.
+- [ ] Un addon che non risponde o rifiuta l'accesso mostra il motivo, e resta
+      l'ultima copia dei suoi cataloghi.
+- [ ] L'addon non legge sé stesso.
+
+### META-002 · Righe unite
+
+Stato: in corso
+
+Accettazione:
+
+- [ ] I cataloghi con lo stesso argomento (tendenza, popolari, Netflix…)
+      diventano una riga sola. I titoli presenti in più addon salgono.
+- [ ] Un titolo compare una volta per riga, anche se gli addon lo chiamano con
+      id diversi.
+- [ ] Un catalogo che non si riconosce diventa una riga spenta.
+- [ ] Le righe si accendono, si spostano, si rinominano e si uniscono dalla
+      paginetta. L'indirizzo dell'addon non cambia.
+- [ ] Le scelte restano se un addon viene riconfigurato e cambia indirizzo.
+- [ ] Le righe si aggiornano ogni 3 ore in sottofondo; se un addon cade vale
+      l'ultima copia.
+
+### META-003 · Lingue nascoste
+
+Stato: in corso
+
+Accettazione:
+
+- [ ] I titoli girati nelle lingue scelte non compaiono nelle righe, con
+      effetto subito. All'inizio: cinese e lingue dell'India.
+- [ ] La ricerca li trova comunque.
+
+### META-004 · Schede complete
+
+Stato: in corso
+
+Accettazione:
+
+- [ ] Titolo, trama, stagioni ed episodi in italiano da TMDB; dove manca, in
+      inglese, poi dagli altri addon e da Cinemeta.
+- [ ] Locandina, sfondo, logo e locandine delle stagioni sono sempre quelli di
+      TMDB; se non ci sono, quelli degli addon.
+- [ ] Un titolo in un alfabeto non latino e senza traduzione ha il nome
+      inglese.
+- [ ] Una scheda con stagioni mancanti non si salva.
+- [ ] Se TMDB non conosce il titolo si usa la scheda di un addon.
+
+### META-005 · Indirizzo protetto
+
+Stato: in corso
+
+Accettazione:
+
+- [ ] L'addon risponde solo sotto `/a/<segreto>/`. Paginetta e API stanno
+      dietro Cloudflare Access.
+- [ ] Gli indirizzi degli altri addon, che possono contenere chiavi, non
+      escono dal server: né dalla paginetta, né dai log.
+
+## Note
+
+- Gli episodi seguono la numerazione di TMDB, come ron1n-tvOS. Dagli altri
+  addon si copia solo da stagioni con lo stesso numero di episodi.
+- I dati stanno in un file SQLite in `/data`: scelte, sessione di Nuvio e
+  copie dei risultati.
