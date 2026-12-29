@@ -7,6 +7,8 @@ if (!process.env.TEST_WORKER_INDEX) rmSync(DATA_DIR, { recursive: true, force: t
 
 export default defineConfig({
   testDir: './e2e',
+  // Le prove usano lo stesso server, una dopo l'altra.
+  workers: 1,
   // Fuori dalla cartella dei dati, che Playwright svuota all'avvio.
   outputDir: 'test-results/output',
   forbidOnly: !!process.env.CI,

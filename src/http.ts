@@ -10,22 +10,38 @@ export interface FetchOptions {
   headers?: Record<string, string>
   body?: string
   timeoutMs?: number
+  /** Controlla l'indirizzo prima di ogni richiesta, anche dopo un reindirizzamento. */
+  check?: (url: string) => Promise<void>
 }
 
 export type FetchJson = (url: string, options?: FetchOptions) => Promise<unknown>
 
-export const fetchJson: FetchJson = async (url, { timeoutMs = 15_000, headers, ...init } = {}) => {
+const MAX_REDIRECTS = 4
+
+export const fetchJson: FetchJson = async (url, { timeoutMs = 15_000, headers, check, ...init } = {}) => {
+  const signal = AbortSignal.timeout(timeoutMs)
+  const request = {
+    ...init,
+    headers: { 'user-agent': 'ron1n-metadata', accept: 'application/json', ...headers },
+    signal,
+    redirect: check ? ('manual' as const) : ('follow' as const),
+  }
   let response: Response
-  try {
-    response = await fetch(url, {
-      ...init,
-      headers: { 'user-agent': 'ron1n-metadata', accept: 'application/json', ...headers },
-      signal: AbortSignal.timeout(timeoutMs),
-    })
-  } catch (error) {
-    throw new Error((error as Error).name === 'TimeoutError' ? 'non risponde' : 'non raggiungibile', {
-      cause: undefined,
-    })
+  let target = url
+  for (let hops = 0; ; hops++) {
+    await check?.(target)
+    try {
+      response = await fetch(target, request)
+    } catch (error) {
+      throw new Error((error as Error).name === 'TimeoutError' ? 'non risponde' : 'non raggiungibile', {
+        cause: undefined,
+      })
+    }
+    const location = response.headers.get('location')
+    if (!check || response.status < 300 || response.status > 399 || !location) break
+    await response.body?.cancel()
+    if (hops === MAX_REDIRECTS || !URL.canParse(location, target)) throw new Error('troppi reindirizzamenti')
+    target = new URL(location, target).href
   }
   if (!response.ok) {
     await response.body?.cancel()

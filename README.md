@@ -10,6 +10,8 @@ Usa il protocollo degli addon Stremio. Fa parte di
 - **Niente lingue che non guardi**: scegli quali nascondere.
 - **Schede complete**: stagioni, episodi, immagini e testi da TMDB in italiano,
   completati dagli altri addon.
+- **Un profilo a persona**: ognuno col suo account Nuvio, le sue righe e il suo
+  indirizzo.
 - **Si regola dal telefono**: righe, ordine, nomi e addon da usare.
 
 Non dà fonti video né sottotitoli.

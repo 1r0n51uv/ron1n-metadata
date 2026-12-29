@@ -352,3 +352,16 @@ h3 {
   font-size: 15px;
   font-weight: 600;
 }
+
+#profiles {
+  margin-bottom: 20px;
+}
+
+#profiles .new {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+button.danger {
+  color: #ff6961;
+}

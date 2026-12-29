@@ -75,12 +75,12 @@ describe('addon', () => {
   })
 
   it('tra i simili tiene la lingua del titolo aperto anche se è nascosta', async () => {
-    const before = service.hiddenLanguages
-    service.hiddenLanguages = ['ja', 'zh']
+    const before = service.owner.hiddenLanguages
+    service.owner.hiddenLanguages = ['ja', 'zh']
     const response = await fetch(`${base}/a/segreto/meta/series/tmdb:7/solo=scheda.json`)
     const { app_extras } = obj(obj(await response.json()).meta)
     expect(objs(obj(app_extras).similar).map((s) => s.name)).toEqual(['ja', 'en'])
-    service.hiddenLanguages = before
+    service.owner.hiddenLanguages = before
   })
 
   it('senza segreto risponde 404', async () => {
@@ -117,7 +117,7 @@ describe('api', () => {
     expect((await send({ ...json, 'sec-fetch-site': 'cross-site' })).status).toBe(403)
     expect((await send({})).status).toBe(415)
     expect((await send({ ...json, 'sec-fetch-site': 'same-origin' })).status).toBe(200)
-    expect(service.hiddenLanguages).toEqual(['ko'])
+    expect(service.owner.hiddenLanguages).toEqual(['ko'])
   })
 
   it('rifiuta righe non valide', async () => {

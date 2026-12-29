@@ -75,7 +75,13 @@ describe('MetaBuilder', () => {
     const tmdb = new Tmdb(fetchJson, store, { url: 'https://tmdb.it', key: 'k' })
     return {
       asked,
-      metas: new MetaBuilder({ stremio: new StremioClient(fetchJson), tmdb, store, addons: () => [] }),
+      metas: new MetaBuilder({
+        stremio: new StremioClient(fetchJson),
+        tmdb,
+        store,
+        own: store,
+        addons: () => [],
+      }),
     }
   }
 
