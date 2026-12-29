@@ -19,6 +19,8 @@ export interface AddonManifest {
   catalogs: SourceCatalog[]
   /** I tipi per cui l'addon dà schede; vuoto se non ne dà. */
   metaTypes: MediaType[]
+  /** Le risorse dichiarate, es. `stream`; assente nei manifest salvati da versioni precedenti. */
+  resources?: string[]
 }
 
 /** Un addon letto da Nuvio. `base` può contenere chiavi: non esce mai dal server. */
@@ -31,6 +33,9 @@ export interface Addon {
   manifest?: AddonManifest
   error?: string
 }
+
+/** Che cosa dà un addon: decide in quale sezione della paginetta sta. */
+export type AddonKind = 'cataloghi' | 'fonti' | 'sottotitoli' | 'altro'
 
 /** Un titolo come arriva dal catalogo di un addon. */
 export interface RawItem {

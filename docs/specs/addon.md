@@ -67,6 +67,19 @@ Accettazione:
       aggiornamento delle righe.
 - [ ] Se TMDB non conosce il titolo si usa la scheda di un addon.
 
+### META-007 · Paginetta a sezioni
+
+Stato: in corso
+
+Accettazione:
+
+- [ ] Ogni sezione si apre e si chiude, e all'inizio sono tutte chiuse. Solo
+      l'account si apre da solo se è da collegare.
+- [ ] Da chiusa, ogni sezione dice già l'essenziale: quante righe accese,
+      quanti addon, se c'è un problema.
+- [ ] Gli addon si dividono da soli in cataloghi, torrent e fonti video,
+      sottotitoli e da controllare. I plugin hanno la loro sezione.
+
 ### META-006 · Unico fornitore per ron1n-tvOS
 
 Stato: in corso

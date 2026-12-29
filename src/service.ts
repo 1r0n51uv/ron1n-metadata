@@ -2,10 +2,10 @@ import { randomBytes } from 'node:crypto'
 import type { Config } from './config.js'
 import { type FetchJson, type Json, mapLimit, obj, objs, str } from './http.js'
 import { FRESH_MS, listItem, MetaBuilder } from './meta.js'
-import { Nuvio } from './nuvio.js'
+import { Nuvio, type NuvioAddon } from './nuvio.js'
 import { buildRow, enrich, rowSources, savedRow, toMetaPreview, visible } from './rows.js'
 import { Store } from './store.js'
-import { normalizeBase, StremioClient } from './stremio.js'
+import { kindOf, normalizeBase, StremioClient } from './stremio.js'
 import { Tmdb } from './tmdb.js'
 import { reconcile, sourceKey } from './topics.js'
 import {
@@ -30,6 +30,8 @@ interface AddonRecord {
   name: string
   enabled: boolean
 }
+
+const hostOf = (url: string) => (URL.canParse(url) ? new URL(url).host : '')
 
 export class Service {
   readonly store: Store
@@ -112,6 +114,8 @@ export class Service {
         const addons = await this.nuvio.addons()
         mine = addons.map((a) => ({ base: normalizeBase(a.url), name: a.name, enabled: a.enabled }))
         this.store.set('nuvio.addons', mine)
+        const plugins = await this.nuvio.plugins().catch(() => undefined)
+        if (plugins) this.store.set('nuvio.plugins', plugins)
         this.syncError = undefined
         this.lastSync = Date.now()
       } catch (error) {
@@ -143,7 +147,7 @@ export class Service {
     const used = new Map<string, number>()
     this.list = read
       // Leggere sé stesso farebbe un giro infinito.
-      .filter((r) => r.manifest?.id !== ADDON_ID && !r.base.includes(this.secret))
+      .filter((r) => r.manifest?.id !== ADDON_ID && !r.base.endsWith(`/a/${this.secret}`))
       .map(({ base, name, enabled, manifest, error }) => {
         const host = new URL(base).host
         // Lo stesso addon può esserci due volte con configurazioni diverse.
@@ -266,7 +270,7 @@ export class Service {
   manifest(): Json {
     return {
       id: ADDON_ID,
-      version: '0.2.1',
+      version: '0.2.2',
       name: 'ron1n Metadata',
       description: 'I cataloghi dei tuoi addon uniti, con schede complete in italiano.',
       resources: ['catalog', { name: 'meta', types: MEDIA_TYPES, idPrefixes: ['tt', 'tmdb:'] }],
@@ -379,8 +383,14 @@ export class Service {
         on: !off.has(a.key),
         enabledOnNuvio: a.enabledOnNuvio,
         error: a.error,
+        kind: kindOf(a.manifest),
         catalogs: a.manifest?.catalogs.length ?? 0,
         meta: (a.manifest?.metaTypes.length ?? 0) > 0,
+      })),
+      plugins: (this.store.get<NuvioAddon[]>('nuvio.plugins') ?? []).map((p) => ({
+        name: p.name || hostOf(p.url),
+        host: hostOf(p.url),
+        enabledOnNuvio: p.enabled,
       })),
       sources,
       rows: this.rows().map((r) => ({

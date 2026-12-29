@@ -157,21 +157,31 @@ export class Nuvio {
     }
   }
 
-  /** Gli addon dell'account, accesi e spenti, nell'ordine di Nuvio. */
-  async addons(): Promise<NuvioAddon[]> {
+  /** Le righe di una tabella del profilo, accese e spente, nell'ordine di Nuvio. */
+  private async list(table: 'addons' | 'plugins'): Promise<NuvioAddon[]> {
     const token = await this.token()
     const owner = str(await this.send('/rest/v1/rpc/get_sync_owner', {}, token))
     const profiles = objs(await this.send('/rest/v1/rpc/sync_pull_profiles', {}, token))
     const mine = profiles.find((p) => num(p.profile_index) === this.options.profile)
-    const profile = mine?.uses_primary_addons === true ? 1 : this.options.profile
+    // Un profilo può usare gli addon o i plugin del principale.
+    const profile = mine?.[`uses_primary_${table}`] === true ? 1 : this.options.profile
     const query = new URLSearchParams({
       user_id: `eq.${owner}`,
       profile_id: `eq.${profile}`,
       select: 'url,name,enabled,sort_order',
       order: 'sort_order.asc',
     })
-    return objs(await this.send(`/rest/v1/addons?${query}`, undefined, token))
+    return objs(await this.send(`/rest/v1/${table}?${query}`, undefined, token))
       .filter((a) => str(a.url))
       .map((a) => ({ url: str(a.url), name: str(a.name), enabled: a.enabled !== false }))
+  }
+
+  addons(): Promise<NuvioAddon[]> {
+    return this.list('addons')
+  }
+
+  /** I repository di plugin: servono solo a mostrarli, li usa direttamente la TV. */
+  plugins(): Promise<NuvioAddon[]> {
+    return this.list('plugins')
   }
 }

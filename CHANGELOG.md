@@ -6,6 +6,7 @@ alla PR.
 
 ## 2026-12-29
 
+- Paginetta a sezioni, chiuse all'inizio: gli addon si dividono da soli in cataloghi, torrent e fonti video, sottotitoli e plugin ([#5](https://github.com/1r0n51uv/ron1n-metadata/pull/5))
 - Le schede si aprono subito: quelle dei titoli nelle righe si preparano in anticipo, e le altre chiedono meno cose ([#4](https://github.com/1r0n51uv/ron1n-metadata/pull/4))
 - Tra i titoli simili restano quelli nella lingua del titolo aperto, anche se è nascosta: un anime ha di nuovo altri anime ([#3](https://github.com/1r0n51uv/ron1n-metadata/pull/3))
 - Fornitore unico anche per ron1n-tvOS: scheda leggera, una stagione alla volta, titoli simili, ultimo e prossimo episodio, film in uscita ([#2](https://github.com/1r0n51uv/ron1n-metadata/pull/2))

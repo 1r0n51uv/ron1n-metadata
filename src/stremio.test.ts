@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { normalizeBase, parseItems, parseManifest, StremioClient } from './stremio.js'
+import { kindOf, normalizeBase, parseItems, parseManifest, StremioClient } from './stremio.js'
 
 describe('normalizeBase', () => {
   it('accetta gli indirizzi come li copiano le app', () => {
@@ -51,4 +51,18 @@ it('mette parametro obbligatorio e pagina nel percorso', async () => {
   const catalog = { type: 'movie', id: 'a b', name: '', skip: true, defaultExtra: 'genre=2026' } as const
   await client.catalog('https://a.it', catalog, 20)
   expect(asked).toBe('https://a.it/catalog/movie/a%20b/genre=2026&skip=20.json')
+})
+
+it.each([
+  ['cataloghi', ['catalog', 'stream'], [{ type: 'movie', id: 'top' }]],
+  [
+    'fonti',
+    [{ name: 'stream' }],
+    [{ type: 'movie', id: 'x', extra: [{ name: 'search', isRequired: true }] }],
+  ],
+  ['sottotitoli', ['subtitles'], []],
+  ['cataloghi', ['meta'], []],
+  ['altro', [], []],
+])('mette tra «%s» un addon con %j', (kind, resources, catalogs) => {
+  expect(kindOf(parseManifest({ id: 'x', types: ['movie'], resources, catalogs }))).toBe(kind)
 })
