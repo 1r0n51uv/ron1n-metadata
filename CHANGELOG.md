@@ -6,6 +6,7 @@ alla PR.
 
 ## 2026-12-29
 
+- Le schede si aprono subito: quelle dei titoli nelle righe si preparano in anticipo, e le altre chiedono meno cose ([#4](https://github.com/1r0n51uv/ron1n-metadata/pull/4))
 - Tra i titoli simili restano quelli nella lingua del titolo aperto, anche se è nascosta: un anime ha di nuovo altri anime ([#3](https://github.com/1r0n51uv/ron1n-metadata/pull/3))
 - Fornitore unico anche per ron1n-tvOS: scheda leggera, una stagione alla volta, titoli simili, ultimo e prossimo episodio, film in uscita ([#2](https://github.com/1r0n51uv/ron1n-metadata/pull/2))
 - Prima versione: cataloghi degli addon di Nuvio uniti senza doppioni, lingue nascoste, schede complete in italiano e paginetta per regolare tutto ([#1](https://github.com/1r0n51uv/ron1n-metadata/pull/1))

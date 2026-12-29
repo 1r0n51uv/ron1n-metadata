@@ -80,9 +80,11 @@ describe('MetaBuilder', () => {
   }
 
   it('dà la scheda leggera senza chiedere gli episodi', async () => {
-    const { metas } = builder()
+    const { asked, metas } = builder()
     const card = await metas.card('series', 'tmdb:5')
     expect(card).toMatchObject({ id: 'tt5', name: 'Serie', imdbRating: '9.0' })
+    // Il titolo si chiede a TMDB una volta sola.
+    expect(asked.filter((p) => p === '/tv/5')).toHaveLength(1)
     expect(card).not.toHaveProperty('videos')
     const extras = obj(card?.app_extras)
     expect(extras.nextEpisode).toMatchObject({ season: 2, episode: 2, date: '2027-01-05' })

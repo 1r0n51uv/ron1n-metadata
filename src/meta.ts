@@ -1,4 +1,4 @@
-import { arr, type Json, num, obj, objs, str } from './http.js'
+import { arr, HttpError, type Json, num, obj, objs, str } from './http.js'
 import type { Store } from './store.js'
 import type { StremioClient } from './stremio.js'
 import {
@@ -139,6 +139,10 @@ export class MetaBuilder {
 
   constructor(private readonly deps: MetaDeps) {}
 
+  private get waitMs(): number {
+    return this.deps.waitMs ?? 1_500
+  }
+
   /** La copia salvata, che se è vecchia si rifà in sottofondo; senza copia si costruisce. */
   private async cached<T>(key: string, build: () => Promise<T | null>): Promise<T | null> {
     const hit = this.deps.store.cached<T>(key)
@@ -160,9 +164,13 @@ export class MetaBuilder {
 
   /** La scheda senza gli episodi: poche righe, si può chiedere a ogni spostamento sulla TV. */
   async card(type: MediaType, id: string): Promise<Json | null> {
-    const title = await this.title(type, id)
-    // La stessa scheda per `tt…` e `tmdb:…`.
-    if (title) return this.cached(`card:${type}:${title.tmdbId}`, () => this.buildCard(type, title))
+    // La stessa scheda per `tt…` e `tmdb:…`; con il numero non serve cercare prima il titolo.
+    const direct = this.deps.tmdb.available && id.startsWith('tmdb:') ? num(id.split(':').at(-1)) : 0
+    const tmdbId = direct || (await this.title(type, id))?.tmdbId
+    if (tmdbId) {
+      const imdbId = direct ? undefined : id
+      return this.cached(`card:${type}:${tmdbId}`, () => this.buildCard(type, tmdbId, imdbId))
+    }
     return this.cached(`other:${type}:${id}`, async () => {
       const others = await this.addonMetas(type, id)
       return others.sort((a, b) => objs(b.videos).length - objs(a.videos).length)[0] ?? null
@@ -209,12 +217,26 @@ export class MetaBuilder {
     return found.filter((m): m is Json => str(m?.name) !== '')
   }
 
-  private async buildCard(type: MediaType, title: TitleInfo): Promise<Json> {
-    const metaId = title.imdbId ?? `tmdb:${title.tmdbId}`
-    const [o, others] = await Promise.all([
-      this.deps.tmdb.details(type, title.tmdbId),
-      this.addonMetas(type, metaId, this.deps.waitMs ?? 1_500),
-    ])
+  /** Il voto IMDb, che TMDB non ha. */
+  private async cinemeta(type: MediaType, imdbId: string | undefined): Promise<Json[]> {
+    if (!imdbId) return []
+    const slow = new Promise<Json>((resolve) => setTimeout(resolve, this.waitMs, {}).unref())
+    return [await Promise.race([this.deps.stremio.meta(CINEMETA, type, imdbId).catch(() => ({})), slow])]
+  }
+
+  private async buildCard(type: MediaType, tmdbId: number, imdbHint?: string): Promise<Json | null> {
+    const early = imdbHint ? this.cinemeta(type, imdbHint) : undefined
+    const o = await this.deps.tmdb.details(type, tmdbId).catch((error: unknown) => {
+      if (error instanceof HttpError && error.status === 404) return null
+      throw error
+    })
+    if (!o) return null
+    const imdbId = imdbHint ?? (str(o.imdb_id) || str(obj(o.external_ids).imdb_id) || undefined)
+    const metaId = imdbId ?? `tmdb:${tmdbId}`
+    const others = await (early ?? this.cinemeta(type, imdbId))
+    // Gli altri addon si aspettano solo se a TMDB manca qualcosa che si vede.
+    if (!str(o.poster_path) || !str(o.backdrop_path) || !pickLogo(o) || !pickOverview(o))
+      others.push(...(await this.addonMetas(type, metaId, this.waitMs)))
     const seasons = realSeasons(o)
     const credits = obj(o.credits)
     const cast = objs(credits.cast).slice(0, 24)
@@ -255,7 +277,7 @@ export class MetaBuilder {
       status: str(o.status) || undefined,
       ageRating: cert,
       app_extras: {
-        tmdbId: title.tmdbId,
+        tmdbId,
         cast: cast.map((c) => person(c, '')),
         directors: directors.map((d) => person(d, type === 'movie' ? 'Regia' : 'Ideazione')),
         writers: [],
