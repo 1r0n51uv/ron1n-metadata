@@ -237,9 +237,9 @@ export class Service {
         visible(savedRow(this.store, r.type, r.id)?.value ?? [], this.hiddenLanguages),
       )
       const unique = [...new Map(items.map((i) => [`${i.type}:${i.id}`, i])).values()]
-      await mapLimit(unique, 4, (i) =>
-        this.stopped ? null : this.metas.card(i.type, i.id).catch(() => null),
-      )
+      await mapLimit(unique, 4, async (i) => {
+        if (!this.stopped) await this.metas.card(i.type, i.id).catch(() => null)
+      })
     } finally {
       this.preparing = false
     }
