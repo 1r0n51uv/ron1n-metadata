@@ -16,7 +16,7 @@ test('dal collegamento a Nuvio alla riga unita, letta dall’addon', async ({ pa
   await expect(page.getByText('Accesso rifiutato: rigenera il suo link')).toBeHidden()
   await section('Da controllare').click()
   await expect(page.getByText('Accesso rifiutato: rigenera il suo link')).toBeVisible()
-  await expect(section('Cataloghi')).toContainText('3 di 3')
+  await expect(section('Cataloghi')).toContainText('4 di 4')
   await section('Torrent e fonti video').click()
   await expect(page.locator('#fonti')).toContainText('Acceso su Nuvio')
   await section('Plugin').click()
@@ -31,6 +31,17 @@ test('dal collegamento a Nuvio alla riga unita, letta dall’addon', async ({ pa
   const rows = await names()
   expect(rows[0]).toBe('Di tendenza')
   expect(rows).toContain('Horror')
+  // Recommendr: «Per te» parte accesa, divisa in film e serie; le altre spente.
+  expect(rows.filter((name) => name === 'Per te')).toHaveLength(2)
+  expect(rows).not.toContain('Serata tranquilla')
+  for (const [type, title] of [
+    ['movie', 'Titolo 5'],
+    ['series', 'Serie 6'],
+  ]) {
+    const url = `/a/prova/catalog/${type}/consigli-for-you.json`
+    const { metas } = await (await request.get(url)).json()
+    expect((metas as { name: string }[]).map((m) => m.name)).toEqual([title])
+  }
   expect(rows).not.toContain('Western')
   await section('Categorie').click()
   await page.locator('#categorie-movie').getByRole('button', { name: 'Western' }).click()
@@ -44,9 +55,9 @@ test('dal collegamento a Nuvio alla riga unita, letta dall’addon', async ({ pa
   await page.getByLabel('Nome della riga').fill('Le mie')
   await page.getByLabel('Nome della riga').press('Enter')
   await expect(page.getByRole('button', { name: /^Le mie/ })).toBeVisible()
-  await page.getByText('Righe spente (2)').click()
+  await page.getByText('Righe spente (3)').click()
   await page.getByRole('switch', { name: 'Mostra Consigli di Due' }).click()
-  await expect(page.getByText('Righe spente (1)')).toBeVisible()
+  await expect(page.getByText('Righe spente (2)')).toBeVisible()
   const after = await names()
   expect(after[0]).toBe('Le mie')
   expect(after).toContain('Consigli di Due')

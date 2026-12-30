@@ -35,6 +35,7 @@ const routes = [
       { url: `${base}/uno/manifest.json`, name: 'Uno', enabled: false },
       { url: `${base}/due/manifest.json`, name: 'Due', enabled: true },
       { url: `${base}/torrent/manifest.json`, name: 'Torrent', enabled: true },
+      { url: `${base}/consigli/manifest.json`, name: 'Recommendr', enabled: true },
       { url: `${base}/rotto/manifest.json`, name: 'Rotto', enabled: true },
     ],
   ],
@@ -45,11 +46,32 @@ const routes = [
   ],
   [/^\/uno\/manifest/, () => manifest('uno', 'Uno')],
   [/^\/due\/manifest/, () => manifest('due', 'Due')],
+  [
+    /^\/consigli\/manifest/,
+    () => ({
+      id: 'consigli',
+      name: 'Recommendr',
+      resources: ['catalog'],
+      catalogs: [
+        { type: 'recommendr', id: 'for-you', name: 'Per te' },
+        { type: 'recommendr', id: 'tema', name: 'Serata tranquilla' },
+      ],
+    }),
+  ],
+  [
+    /^\/consigli\/catalog\/recommendr\//,
+    () => ({ metas: [film(5), { id: 'tt6', type: 'series', name: 'Serie 6' }] }),
+  ],
   [/^\/uno\/catalog/, () => ({ metas: [film(1), film(2), film(3)] })],
   [/^\/due\/catalog/, () => ({ metas: [film(2), film(4)] })],
   [/^\/3\/discover\/movie/, () => ({ results: [{ id: 1 }, { id: 3 }] })],
   [/^\/3\/discover\/tv/, () => ({ results: [] })],
+  [/^\/3\/find\/tt6/, () => ({ tv_results: [{ id: 6 }] })],
   [/^\/3\/find\/tt(\d+)/, (m) => ({ movie_results: [{ id: Number(m[1]) }] })],
+  [
+    /^\/3\/tv\/6/,
+    () => ({ id: 6, name: 'Serie 6', original_language: 'en', external_ids: { imdb_id: 'tt6' } }),
+  ],
   [/^\/3\/movie\/(\d+)/, (m) => title(Number(m[1]))],
   [/^\/health/, () => ({ ok: true })],
 ]

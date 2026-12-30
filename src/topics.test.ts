@@ -52,6 +52,16 @@ describe('reconcile', () => {
     expect(rows.some((r) => r.on)).toBe(false)
   })
 
+  it('tiene a parte i consigli misti, anche se l’argomento o l’id esistono già', () => {
+    const recs = addon('r', [])
+    recs.manifest!.catalogs = [{ ...catalog('Anime', 'anime'), mixedType: 'recommendr', row: { on: false } }]
+    const rows = reconcile([], [addon('a', ['Anime']), recs])
+    expect(rows.map((r) => [r.id, r.on])).toEqual([
+      ['anime', true],
+      ['r-anime', false],
+    ])
+  })
+
   it('conserva le scelte anche se l’indirizzo dell’addon cambia', () => {
     const [row] = reconcile([], [addon('a', ['Trending'])])
     const chosen = [{ ...row!, name: 'Mie', on: false }]

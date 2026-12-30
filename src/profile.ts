@@ -290,7 +290,7 @@ export class Profile {
   manifest(): Json {
     return {
       id: ADDON_ID,
-      version: '0.4.1',
+      version: '0.4.2',
       name: 'ron1n Metadata',
       description: 'I cataloghi dei tuoi addon uniti, con schede complete in italiano.',
       resources: ['catalog', { name: 'meta', types: MEDIA_TYPES, idPrefixes: ['tt', 'tmdb:'] }],

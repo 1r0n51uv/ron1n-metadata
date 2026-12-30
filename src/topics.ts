@@ -93,7 +93,9 @@ export function reconcile(rows: Row[], addons: Addon[]): Row[] {
       if (known.has(key)) continue
       known.add(key)
       const topic = catalog.row ? undefined : topicOf(catalog)
-      const id = catalog.row ? catalog.id : (topic?.id ?? slug(`${addon.key}-${catalog.id}`))
+      // Le categorie hanno già un id loro; quello di un altro addon può coincidere con una riga che c'è.
+      const own = catalog.row && !catalog.mixedType
+      const id = own ? catalog.id : (topic?.id ?? slug(`${addon.key}-${catalog.id}`))
       const same = (r: Row) => r.id === id && r.type === catalog.type
       const row = next.find(same) ?? fresh.find(same)
       if (row) row.sources.push({ key, on: true })
