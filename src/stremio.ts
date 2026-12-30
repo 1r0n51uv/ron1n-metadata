@@ -18,10 +18,17 @@ export const normalizeBase = (url: string): string =>
 
 const isMedia = (value: unknown): value is MediaType => MEDIA_TYPES.includes(value as MediaType)
 
-/** Un catalogo del manifest, o `undefined` se non può essere una riga (chiede la ricerca o un id). */
-function parseCatalog(c: Json): SourceCatalog | undefined {
+/** I tipi propri di un addon di consigli: ogni catalogo mescola film e serie. */
+const MIXED_TYPES = ['recommendr']
+/** L'unico catalogo misto che parte acceso: «Per te». Gli altri sono decine. */
+const MIXED_ON = 'for-you'
+
+/** Le righe di un catalogo del manifest: nessuna se chiede la ricerca o un id, due se mescola film e serie. */
+function parseCatalog(c: Json): SourceCatalog[] {
   const id = str(c.id)
-  if (!id || !isMedia(c.type)) return undefined
+  const type = str(c.type)
+  const mixed = MIXED_TYPES.includes(type)
+  if (!id || !(mixed || isMedia(type))) return []
   const extras = objs(c.extra)
   const required = new Set([
     ...arr(c.extraRequired).map(str),
@@ -31,11 +38,13 @@ function parseCatalog(c: Json): SourceCatalog | undefined {
   for (const name of required) {
     const extra = extras.find((e) => e.name === name) ?? {}
     const value = str(extra.default) || str(arr(extra.options)[0])
-    if (name === 'search' || !value) return undefined
+    if (name === 'search' || !value) return []
     values.push(`${name}=${encodeURIComponent(value)}`)
   }
   const skip = extras.some((e) => e.name === 'skip') || arr(c.extraSupported).includes('skip')
-  return { type: c.type, id, name: str(c.name) || id, skip, defaultExtra: values.join('&') }
+  const catalog = { id, name: str(c.name) || id, skip, defaultExtra: values.join('&') }
+  if (isMedia(type)) return [{ type, ...catalog }]
+  return MEDIA_TYPES.map((t) => ({ type: t, ...catalog, mixedType: type, row: { on: id === MIXED_ON } }))
 }
 
 export function parseManifest(json: unknown): AddonManifest {
@@ -48,7 +57,7 @@ export function parseManifest(json: unknown): AddonManifest {
   return {
     id,
     name: str(m.name) || id,
-    catalogs: objs(m.catalogs).flatMap((c) => parseCatalog(c) ?? []),
+    catalogs: objs(m.catalogs).flatMap(parseCatalog),
     metaTypes,
     resources: arr(m.resources).map((r) => str(r) || str(obj(r).name)),
   }
@@ -64,14 +73,16 @@ export function kindOf(manifest: AddonManifest | undefined): AddonKind {
   return manifest.metaTypes.length > 0 ? 'cataloghi' : 'altro'
 }
 
-export function parseItems(json: unknown, type: MediaType): RawItem[] {
+/** `type` vale per i titoli che non dicono il loro; senza, quei titoli si saltano. */
+export function parseItems(json: unknown, type?: MediaType): RawItem[] {
   return objs(obj(json).metas).flatMap((m) => {
     const id = str(m.id) || str(m.imdb_id)
     const name = str(m.name)
-    if (!id || !name) return []
+    const itemType = isMedia(m.type) ? m.type : type
+    if (!id || !name || !itemType) return []
     return {
       id,
-      type: isMedia(m.type) ? m.type : type,
+      type: itemType,
       name,
       poster: str(m.poster) || undefined,
       background: str(m.background) || undefined,
@@ -91,8 +102,9 @@ export class StremioClient {
 
   async catalog(base: string, catalog: SourceCatalog, skip = 0): Promise<RawItem[]> {
     const extra = [catalog.defaultExtra, skip > 0 ? `skip=${skip}` : ''].filter(Boolean).join('&')
-    const path = `${base}/catalog/${catalog.type}/${encodeURIComponent(catalog.id)}`
-    return parseItems(await this.fetchJson(`${path}${extra && `/${extra}`}.json`), catalog.type)
+    const path = `${base}/catalog/${encodeURIComponent(catalog.mixedType ?? catalog.type)}/${encodeURIComponent(catalog.id)}`
+    const json = await this.fetchJson(`${path}${extra && `/${extra}`}.json`)
+    return parseItems(json, catalog.mixedType ? undefined : catalog.type)
   }
 
   async meta(base: string, type: MediaType, id: string): Promise<Json> {

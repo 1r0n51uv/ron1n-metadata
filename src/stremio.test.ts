@@ -38,6 +38,42 @@ describe('parseManifest', () => {
   })
 })
 
+describe('cataloghi di Recommendr', () => {
+  const { catalogs } = parseManifest({
+    id: 'r',
+    catalogs: [
+      { type: 'recommendr', id: 'for-you', name: 'Per te' },
+      { type: 'recommendr', id: 'anime', name: 'Anime per te' },
+    ],
+  })
+
+  it('diventano una riga di film e una di serie, con solo «Per te» accesa', () => {
+    expect(catalogs.map((c) => [c.type, c.id, c.row?.on])).toEqual([
+      ['movie', 'for-you', true],
+      ['series', 'for-you', true],
+      ['movie', 'anime', false],
+      ['series', 'anime', false],
+    ])
+  })
+
+  it('si chiedono col loro tipo e saltano i titoli senza tipo', async () => {
+    let asked = ''
+    const client = new StremioClient(async (url) => {
+      asked = url
+      return {
+        metas: [
+          { id: 'tt1', type: 'movie', name: 'A' },
+          { id: 'tt2', type: 'series', name: 'B' },
+          { id: 'tt3', name: 'C' },
+        ],
+      }
+    })
+    const items = await client.catalog('https://a.it', catalogs[1]!)
+    expect(asked).toBe('https://a.it/catalog/recommendr/for-you.json')
+    expect(items.map((i) => i.type)).toEqual(['movie', 'series'])
+  })
+})
+
 it('salta gli elementi senza id o nome', () => {
   expect(parseItems({ metas: [{ id: 'tt1', name: 'A' }, { name: 'B' }, null] }, 'movie')).toHaveLength(1)
 })
