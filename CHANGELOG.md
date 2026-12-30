@@ -4,6 +4,10 @@ Cosa cambia in ogni versione, la più recente in alto. Ogni PR aggiunge la
 sua riga in cima, sotto il giorno del merge (`## AAAA-MM-GG`), con il link
 alla PR.
 
+## 2026-12-30
+
+- Recommendr compare tra le righe: ogni suo catalogo si divide in film e serie. All'inizio è accesa solo «Per te», le altre si accendono dalla paginetta ([#11](https://github.com/1r0n51uv/ron1n-metadata/pull/11))
+
 ## 2026-12-29
 
 - Dopo un riavvio senza rete il servizio riprova da solo entro un minuto, invece di aspettare fino a 3 ore ([#9](https://github.com/1r0n51uv/ron1n-metadata/pull/9))

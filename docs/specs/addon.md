@@ -71,17 +71,17 @@ Accettazione:
 
 ### META-010 · Consigli di Recommendr
 
-Stato: in corso
+Stato: fatto (#11)
 
 Recommendr dà cataloghi di un tipo suo, `recommendr`, che mescolano film e
 serie.
 
 Accettazione:
 
-- [ ] Ogni catalogo di Recommendr diventa due righe, una di film e una di
+- [x] Ogni catalogo di Recommendr diventa due righe, una di film e una di
       serie, che non si uniscono alle altre per argomento.
-- [ ] All'inizio è accesa solo «Per te»; le altre si accendono dalla paginetta.
-- [ ] I titoli che non dicono se sono film o serie si saltano.
+- [x] All'inizio è accesa solo «Per te»; le altre si accendono dalla paginetta.
+- [x] I titoli che non dicono se sono film o serie si saltano.
 
 ### META-009 · Profili
 
