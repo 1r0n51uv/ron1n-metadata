@@ -4,6 +4,10 @@ Cosa cambia in ogni versione, la più recente in alto. Ogni PR aggiunge la
 sua riga in cima, sotto il giorno del merge (`## AAAA-MM-GG`), con il link
 alla PR.
 
+## 2026-12-31
+
+- Specifica dei gruppi di cataloghi: «Perché hai guardato …» e gli altri consigli di Recommendr si accenderanno con un solo interruttore ([#13](https://github.com/1r0n51uv/ron1n-metadata/pull/13))
+
 ## 2026-12-30
 
 - Recommendr compare tra le righe: ogni suo catalogo si divide in film e serie. All'inizio è accesa solo «Per te», le altre si accendono dalla paginetta ([#11](https://github.com/1r0n51uv/ron1n-metadata/pull/11))
