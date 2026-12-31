@@ -55,6 +55,8 @@ const routes = [
       catalogs: [
         { type: 'recommendr', id: 'for-you', name: 'Per te' },
         { type: 'recommendr', id: 'tema', name: 'Serata tranquilla' },
+        { type: 'movie', id: 'row-aaa-movies', name: 'Perché hai guardato Coco' },
+        { type: 'series', id: 'row-bbb-series', name: 'Perché hai guardato Dark' },
       ],
     }),
   ],
@@ -62,6 +64,8 @@ const routes = [
     /^\/consigli\/catalog\/recommendr\//,
     () => ({ metas: [film(5), { id: 'tt6', type: 'series', name: 'Serie 6' }] }),
   ],
+  [/^\/consigli\/catalog\/movie/, () => ({ metas: [film(5)] })],
+  [/^\/consigli\/catalog\/series/, () => ({ metas: [{ id: 'tt6', type: 'series', name: 'Serie 6' }] })],
   [/^\/uno\/catalog/, () => ({ metas: [film(1), film(2), film(3)] })],
   [/^\/due\/catalog/, () => ({ metas: [film(2), film(4)] })],
   [/^\/3\/discover\/movie/, () => ({ results: [{ id: 1 }, { id: 3 }] })],

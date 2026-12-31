@@ -8,7 +8,7 @@ import { buildRow, enrich, rowSources, savedRow, toMetaPreview, visible } from '
 import type { Store } from './store.js'
 import { kindOf, normalizeBase, type StremioClient } from './stremio.js'
 import type { Tmdb } from './tmdb.js'
-import { reconcile, sourceKey } from './topics.js'
+import { type Groups, reconcile, sourceKey, switchGroup } from './topics.js'
 import {
   type Addon,
   type AddonManifest,
@@ -145,8 +145,21 @@ export class Profile {
     return all.filter((a, i) => URL.canParse(a.base) && all.findIndex((b) => b.base === a.base) === i)
   }
 
-  /** Rilegge addon e manifest e aggiunge alle righe i cataloghi nuovi. */
-  async syncAddons(): Promise<void> {
+  /** Rilegge gli addon e costruisce subito le righe accese che sono nuove o hanno cambiato nome. */
+  async sync(): Promise<void> {
+    // Un aggiornamento in corso fa già tutto.
+    if (this.refreshing) return this.refreshing
+    const key = (r: Row) => `${r.type}:${r.id}:${r.name}`
+    const before = new Set(this.shownRows().map(key))
+    await this.syncAddons()
+    const changed = this.shownRows().filter((r) => r.group && !before.has(key(r)))
+    if (changed.length === 0 || this.stopped) return
+    await mapLimit(changed, 3, (row) => this.build(row))
+    void this.prepareCards()
+  }
+
+  /** Rilegge addon e manifest e allinea le righe ai cataloghi. */
+  private async syncAddons(): Promise<void> {
     const records = await this.records()
     const read = await Promise.all(
       records.map(async (r) => {
@@ -185,7 +198,7 @@ export class Profile {
     // Chi ha collegato Nuvio ma non ha addon di cataloghi ha comunque le categorie.
     if (this.tmdb.available && (this.list.length > 0 || this.lastSync)) this.list.push(genresAddon())
     const before = this.rows()
-    const after = reconcile(before, this.activeAddons())
+    const after = this.reconciled(before)
     if (JSON.stringify(after) !== JSON.stringify(before)) this.store.set('rows', after)
   }
 
@@ -194,7 +207,7 @@ export class Profile {
     if (on) off.delete(key)
     else off.add(key)
     this.store.set('addons.off', [...off])
-    this.store.set('rows', reconcile(this.rows(), this.activeAddons()))
+    this.store.set('rows', this.reconciled(this.rows()))
     this.requestRefresh()
   }
 
@@ -206,8 +219,26 @@ export class Profile {
 
   setRows(rows: Row[]): void {
     // I cataloghi persi per strada (es. pagina aperta da ieri) tornano come nuovi.
-    this.store.set('rows', reconcile(rows, this.activeAddons()))
+    this.store.set('rows', this.reconciled(rows))
     this.requestRefresh()
+  }
+
+  private get groups(): Groups {
+    return this.store.get<Groups>('groups') ?? {}
+  }
+
+  private reconciled(rows: Row[]): Row[] {
+    return reconcile(rows, this.activeAddons(), this.groups)
+  }
+
+  /** L'interruttore di un gruppo: vale anche per i cataloghi che l'addon aggiungerà. */
+  setGroup(group: string, on: boolean): boolean {
+    const rows = this.rows()
+    if (!rows.some((r) => r.group === group)) return false
+    this.store.set('groups', { ...this.groups, [group]: on })
+    this.store.set('rows', switchGroup(rows, group, on))
+    this.requestRefresh()
+    return true
   }
 
   private shownRows(): Row[] {
@@ -290,7 +321,7 @@ export class Profile {
   manifest(): Json {
     return {
       id: ADDON_ID,
-      version: '0.4.2',
+      version: '0.5.0',
       name: 'ron1n Metadata',
       description: 'I cataloghi dei tuoi addon uniti, con schede complete in italiano.',
       resources: ['catalog', { name: 'meta', types: MEDIA_TYPES, idPrefixes: ['tt', 'tmdb:'] }],
@@ -421,6 +452,7 @@ export class Profile {
         enabledOnNuvio: p.enabled,
       })),
       sources,
+      groups: this.groups,
       rows: this.rows().map((r) => ({
         ...r,
         genre: isGenreRow(r.id),

@@ -6,6 +6,7 @@ alla PR.
 
 ## 2026-12-31
 
+- Gruppi di cataloghi: «Perché hai guardato …» e i temi di Recommendr si accendono con un solo interruttore, e i cataloghi che l’addon aggiunge, rinomina o toglie si seguono da soli ([#14](https://github.com/1r0n51uv/ron1n-metadata/pull/14))
 - Specifica dei gruppi di cataloghi: «Perché hai guardato …» e gli altri consigli di Recommendr si accenderanno con un solo interruttore ([#13](https://github.com/1r0n51uv/ron1n-metadata/pull/13))
 
 ## 2026-12-30

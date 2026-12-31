@@ -60,7 +60,7 @@ export class Service {
   start(): void {
     void this.refresh()
     this.timers.push(
-      setInterval(() => void this.each((p) => p.syncAddons()), ADDONS_EVERY_MS).unref(),
+      setInterval(() => void this.each((p) => p.sync()), ADDONS_EVERY_MS).unref(),
       setInterval(() => void this.refresh(), ROWS_EVERY_MS).unref(),
     )
   }
