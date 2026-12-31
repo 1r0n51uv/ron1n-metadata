@@ -83,6 +83,37 @@ Accettazione:
 - [x] All'inizio è accesa solo «Per te»; le altre si accendono dalla paginetta.
 - [x] I titoli che non dicono se sono film o serie si saltano.
 
+### META-011 · Gruppi di cataloghi
+
+Stato: pianificato (#12)
+
+Un addon di consigli dà decine di cataloghi della stessa famiglia, come
+«Perché hai guardato …», che cambiano con quello che si guarda. Accenderli uno
+alla volta non ha senso: si accende la famiglia, e il resto viene da solo.
+
+Accettazione:
+
+- [ ] I cataloghi «Perché hai guardato …» di un addon formano un gruppo. Gli
+      altri consigli di Recommendr, tranne «Per te», formano il gruppo «Temi».
+- [ ] Nella sezione «Righe» un gruppo è una voce sola, con un interruttore che
+      accende o spegne tutte le sue righe, film e serie. Aprendola si vedono le
+      righe, che si regolano ancora una per una.
+- [ ] Con il gruppo acceso, un catalogo che l'addon aggiunge compare da solo
+      accanto agli altri del gruppo. Con il gruppo spento resta spento.
+- [ ] Una riga spenta a mano resta spenta, finché non si tocca di nuovo
+      l'interruttore del gruppo.
+- [ ] Un catalogo tolto dall'addon sparisce dal gruppo. Se l'addon non risponde
+      le righe restano.
+- [ ] Se l'addon cambia nome a un catalogo del gruppo, la riga prende il nome
+      nuovo e si ricostruisce. Un nome scelto a mano non cambia.
+- [ ] Tutto questo succede quando si rileggono gli addon, ogni 30 minuti, senza
+      premere «Aggiorna».
+- [ ] Recommendr dà lo stesso consiglio in versione mista e di soli film o sole
+      serie: nel gruppo entra solo la seconda, se c'è. L'altra resta tra le
+      righe spente.
+- [ ] Il gruppo si sposta tutto insieme nell'ordine delle righe.
+- [ ] All'inizio i gruppi sono spenti, e le righe già accese restano accese.
+
 ### META-009 · Profili
 
 Stato: in corso · Decisioni del proprietario del 2026-12-29
