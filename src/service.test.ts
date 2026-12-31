@@ -123,3 +123,35 @@ describe('senza rete', () => {
     await service.stop()
   })
 })
+
+describe('gruppi', () => {
+  it('un catalogo nuovo compare alla lettura degli addon, già con i suoi titoli', async () => {
+    let titles = ['Coco']
+    let asked: string[] = []
+    const service = new Service(
+      readConfig({ DATA_DIR: ':memory:', ADDONS: 'https://r.it/manifest.json' }),
+      async (url) => {
+        if (!url.endsWith('/manifest.json')) {
+          asked.push(url)
+          return { metas: [{ id: 'tt1', name: 'Uno' }] }
+        }
+        const catalogs = titles.map((t) => ({ type: 'movie', id: t, name: `Perché hai guardato ${t}` }))
+        return { id: 'r', name: 'R', catalogs }
+      },
+    )
+    const shown = () => objs(service.owner.manifest().catalogs).map((c) => c.name)
+    await service.refresh()
+    expect(shown()).toEqual(['Cerca', 'Cerca'])
+    expect(service.owner.setGroup('r|altro', true)).toBe(false)
+    expect(service.owner.setGroup('r|guardati', true)).toBe(true)
+    await service.refresh()
+    expect(shown()).toContain('Perché hai guardato Coco')
+
+    titles = ['Coco', 'Dark']
+    asked = []
+    await service.owner.sync()
+    expect(shown().slice(0, 2)).toEqual(['Perché hai guardato Coco', 'Perché hai guardato Dark'])
+    expect(asked).toEqual(['https://r.it/catalog/movie/Dark.json'])
+    await service.stop()
+  })
+})

@@ -57,6 +57,7 @@ export function parseRows(value: unknown): Row[] {
       name,
       on: r.on === true,
       sources: objs(r.sources).map((s) => ({ key: str(s.key), on: s.on === true })),
+      ...(str(r.group) && { group: str(r.group), given: str(r.given) }),
     }
   })
 }
@@ -141,6 +142,9 @@ async function api(service: Service, req: IncomingMessage, path: string, query: 
       break
     case 'PUT /api/rows':
       profile.setRows(parseRows(body.rows))
+      break
+    case 'PUT /api/group':
+      if (!profile.setGroup(str(body.key), body.on === true)) throw new BadRequest('gruppo sconosciuto')
       break
     case 'PUT /api/languages':
       if (!Array.isArray(body.hidden)) throw new BadRequest('lingue mancanti')

@@ -29,6 +29,8 @@ let state
 let type = 'movie'
 /** La riga aperta: `tipo:id`. */
 let open
+/** Il gruppo aperto: `tipo:gruppo`. */
+let openGroup
 let failure = ''
 /** Il profilo su cui si sta lavorando: resta anche ricaricando la pagina. */
 let profile = sessionStorage.getItem('profilo') ?? 'io'
@@ -93,6 +95,7 @@ function select(id) {
 async function openProfile(id) {
   select(id)
   open = undefined
+  openGroup = undefined
   for (const section of document.querySelectorAll('.section')) section.open = false
   state = undefined
   await poll()
@@ -119,6 +122,7 @@ function renderProfiles() {
           if (!name) return
           for (const section of document.querySelectorAll('.section')) section.open = false
           open = undefined
+          openGroup = undefined
           await change('POST', '/api/profiles', { name })
           $('s-account').open = true
         },
@@ -130,15 +134,48 @@ function renderProfiles() {
 
 const saveRows = (rows) =>
   change('PUT', '/api/rows', {
-    rows: rows.map(({ type, id, name, on, sources }) => ({ type, id, name, on, sources })),
+    rows: rows.map(({ type, id, name, on, sources, group, given }) => ({
+      type,
+      id,
+      name,
+      on,
+      sources,
+      group,
+      given,
+    })),
   })
 
 const sameRow = (a, b) => a.id === b.id && a.type === b.type
 const editRow = (row, edit) => saveRows(state.rows.map((r) => (sameRow(r, row) ? { ...r, ...edit } : r)))
 
-/** Scambia la riga con quella accesa prima o dopo dello stesso tipo. */
-function moveRow(row, delta) {
-  const shown = state.rows.filter((r) => r.type === row.type && r.on)
+const isUsable = (row) => row.sources.some((s) => state.sources[s.key]?.active)
+
+/** Le voci dell'elenco: una per riga, e una sola per tutte le righe di un gruppo. */
+function entries(rows) {
+  const found = new Map()
+  for (const row of rows) {
+    const key = row.group ? `gruppo:${row.group}` : `riga:${row.id}`
+    if (!found.has(key)) found.set(key, { key, group: row.group, rows: [] })
+    found.get(key).rows.push(row)
+  }
+  return [...found.values()]
+}
+
+/** Scambia una voce, riga o gruppo intero, con quella accesa prima o dopo dello stesso tipo. */
+function moveEntry(entry, delta) {
+  const kind = entry.rows[0].type
+  const all = entries(state.rows.filter((r) => r.type === kind))
+  const shown = all.filter((e) => e.rows.some((r) => r.on && isUsable(r)))
+  const from = shown.find((e) => e.key === entry.key)
+  const other = shown[shown.indexOf(from) + delta]
+  if (!from || !other) return
+  const sorted = all.flatMap((e) => (e === from ? other : e === other ? from : e).rows)
+  saveRows(state.rows.map((r) => (r.type === kind ? sorted.shift() : r)))
+}
+
+/** Scambia una riga di un gruppo con quella accesa prima o dopo nello stesso gruppo. */
+function moveInGroup(row, delta) {
+  const shown = state.rows.filter((r) => r.type === row.type && r.group === row.group && r.on && isUsable(r))
   const other = shown[shown.findIndex((r) => sameRow(r, row)) + delta]
   if (!other) return
   saveRows(state.rows.map((r) => (sameRow(r, row) ? other : sameRow(r, other) ? row : r)))
@@ -379,7 +416,7 @@ function posters(row) {
   return box
 }
 
-function rowItem(row, index, total) {
+function rowItem(row, index, total, move) {
   const key = `${row.type}:${row.id}`
   const sources = row.sources.filter((s) => state.sources[s.key]?.active)
   const names = [...new Set(sources.filter((s) => s.on).map((s) => state.sources[s.key].addon))]
@@ -421,14 +458,10 @@ function rowItem(row, index, total) {
         el(
           'div',
           { className: 'actions' },
+          el('button', { type: 'button', disabled: index === 0, onclick: () => move(-1) }, 'Sposta su'),
           el(
             'button',
-            { type: 'button', disabled: index === 0, onclick: () => moveRow(row, -1) },
-            'Sposta su',
-          ),
-          el(
-            'button',
-            { type: 'button', disabled: index === total - 1, onclick: () => moveRow(row, 1) },
+            { type: 'button', disabled: index === total - 1, onclick: () => move(1) },
             'Sposta giù',
           ),
         ),
@@ -447,19 +480,101 @@ function rowItem(row, index, total) {
   )
 }
 
-function renderRows() {
-  const usable = state.rows.filter(
-    (r) => r.type === type && r.sources.some((s) => state.sources[s.key]?.active),
+const GROUPS = { guardati: 'Perché hai guardato', temi: 'Temi' }
+
+/** Un gruppo di cataloghi: un interruttore per tutte le sue righe, che restano regolabili una per una. */
+function groupItem(entry, index, total) {
+  const { group, rows } = entry
+  const cut = group.lastIndexOf('|')
+  const name = GROUPS[group.slice(cut + 1)] ?? 'Altri'
+  const addon = state.addons.find((a) => a.key === group.slice(0, cut))?.name
+  const key = `${type}:${group}`
+  const isOpen = openGroup === key
+  const on = rows.filter((r) => r.on)
+  const kind = type === 'movie' ? 'film' : 'serie'
+  const head = el(
+    'div',
+    { className: 'line' },
+    el(
+      'button',
+      {
+        type: 'button',
+        className: 'open',
+        'aria-expanded': String(isOpen),
+        onclick: () => {
+          openGroup = isOpen ? undefined : key
+          open = undefined
+          renderRows()
+        },
+      },
+      name,
+      el(
+        'div',
+        { className: 'sub' },
+        [`Gruppo · ${on.length} di ${rows.length} righe di ${kind}`, addon].filter(Boolean).join(' · '),
+      ),
+    ),
+    toggle(`Mostra il gruppo ${name}`, state.groups[group] === true, (value) =>
+      change('PUT', '/api/group', { key: group, on: value }),
+    ),
   )
-  const on = usable.filter((r) => r.on)
+  if (!isOpen) return el('div', { className: 'item' }, head)
+  return el(
+    'div',
+    { className: 'item' },
+    head,
+    el(
+      'div',
+      { className: 'body' },
+      el(
+        'p',
+        { className: 'sub' },
+        'L’interruttore vale per film e serie. Se è acceso, i cataloghi nuovi compaiono da soli.',
+      ),
+      on.length > 0 &&
+        el(
+          'div',
+          { className: 'actions' },
+          el(
+            'button',
+            { type: 'button', disabled: index === 0, onclick: () => moveEntry(entry, -1) },
+            'Sposta su il gruppo',
+          ),
+          el(
+            'button',
+            { type: 'button', disabled: index === total - 1, onclick: () => moveEntry(entry, 1) },
+            'Sposta giù il gruppo',
+          ),
+        ),
+    ),
+    el(
+      'div',
+      { className: 'members' },
+      ...rows.map((r) => rowItem(r, on.indexOf(r), on.length, (delta) => moveInGroup(r, delta))),
+    ),
+  )
+}
+
+const entryItem = (entry, index, total) =>
+  entry.group
+    ? groupItem(entry, index, total)
+    : rowItem(entry.rows[0], index, total, (delta) => moveEntry(entry, delta))
+
+function renderRows() {
+  const usable = entries(state.rows.filter((r) => r.type === type && isUsable(r)))
+  const isOn = (e) => e.rows.some((r) => r.on)
+  const on = usable.filter(isOn)
   // Le categorie spente si accendono dalla loro sezione.
-  const off = usable.filter((r) => !r.on && !r.genre)
+  // I gruppi prima: si accendono più spesso di una riga sola.
+  const off = usable
+    .filter((e) => !isOn(e) && !e.rows[0].genre)
+    .sort((a, b) => Boolean(b.group) - Boolean(a.group))
   $('rows').replaceChildren(
     ...(on.length > 0
-      ? on.map((r, i) => rowItem(r, i, on.length))
+      ? on.map((e, i) => entryItem(e, i, on.length))
       : [el('div', { className: 'line sub' }, 'Nessuna riga accesa')]),
   )
-  $('rows-off').replaceChildren(...off.map((r) => rowItem(r, 0, 0)))
+  $('rows-off').replaceChildren(...off.map((e) => entryItem(e, 0, 0)))
   summary('righe', `${state.rows.filter((r) => r.on).length} accese`)
   $('off').hidden = off.length === 0
   $('off').querySelector('summary').textContent = `Righe spente (${off.length})`
@@ -564,6 +679,7 @@ for (const tab of document.querySelectorAll('[data-type]'))
   tab.addEventListener('click', () => {
     type = tab.dataset.type
     open = undefined
+    openGroup = undefined
     renderRows()
   })
 
@@ -591,7 +707,8 @@ async function poll() {
   try {
     failure = ''
     // Ridisegnare mentre si scrive o si sceglie farebbe perdere il campo.
-    const busy = ['INPUT', 'SELECT'].includes(document.activeElement?.tagName) || open !== undefined
+    const busy =
+      ['INPUT', 'SELECT'].includes(document.activeElement?.tagName) || (open ?? openGroup) !== undefined
     const changed = JSON.stringify(next) !== JSON.stringify(state)
     const first = !state
     if (first || !busy) state = next

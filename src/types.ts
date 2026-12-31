@@ -15,7 +15,11 @@ export interface SourceCatalog {
   mixedType?: string
   /** Una riga a sé, che non si unisce alle altre per argomento; `on` se parte accesa. */
   row?: { on: boolean }
+  /** La famiglia di cui fa parte, che si accende tutta insieme. */
+  group?: GroupId
 }
+
+export type GroupId = 'guardati' | 'temi'
 
 export interface AddonManifest {
   id: string
@@ -74,4 +78,8 @@ export interface Row {
   name: string
   on: boolean
   sources: RowSource[]
+  /** Il gruppo, es. `addon|guardati`: vedi `groupKey`. */
+  group?: string
+  /** L'ultimo nome preso dall'addon: finché è quello della riga, la riga segue i cambi di nome. */
+  given?: string
 }

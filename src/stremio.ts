@@ -47,6 +47,24 @@ function parseCatalog(c: Json): SourceCatalog[] {
   return MEDIA_TYPES.map((t) => ({ type: t, ...catalog, mixedType: type, row: { on: id === MIXED_ON } }))
 }
 
+const WATCHED = /^(perch[eé]['’]? hai (guardato|visto)|because you(['’]ve)? watched)\b/i
+
+/**
+ * Mette nei gruppi i «Perché hai guardato …» di qualunque addon e i temi di Recommendr. Recommendr dà lo
+ * stesso consiglio misto (`row-abc`) e di un solo tipo (`row-abc-movies`): il misto resta fuori, o le
+ * righe sarebbero doppie.
+ */
+function withGroups(catalogs: SourceCatalog[]): SourceCatalog[] {
+  const recommendr = catalogs.some((c) => c.mixedType)
+  const single = new Set(catalogs.filter((c) => !c.mixedType).map((c) => c.id))
+  return catalogs.map((c) => {
+    if (c.mixedType && (single.has(`${c.id}-movies`) || single.has(`${c.id}-series`))) return c
+    if (WATCHED.test(c.name)) return { ...c, group: 'guardati' }
+    if (recommendr && !c.id.startsWith(MIXED_ON)) return { ...c, group: 'temi' }
+    return c
+  })
+}
+
 export function parseManifest(json: unknown): AddonManifest {
   const m = obj(json)
   const id = str(m.id)
@@ -57,7 +75,7 @@ export function parseManifest(json: unknown): AddonManifest {
   return {
     id,
     name: str(m.name) || id,
-    catalogs: objs(m.catalogs).flatMap(parseCatalog),
+    catalogs: withGroups(objs(m.catalogs).flatMap(parseCatalog)),
     metaTypes,
     resources: arr(m.resources).map((r) => str(r) || str(obj(r).name)),
   }

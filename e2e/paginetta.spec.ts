@@ -55,12 +55,29 @@ test('dal collegamento a Nuvio alla riga unita, letta dall’addon', async ({ pa
   await page.getByLabel('Nome della riga').fill('Le mie')
   await page.getByLabel('Nome della riga').press('Enter')
   await expect(page.getByRole('button', { name: /^Le mie/ })).toBeVisible()
-  await page.getByText('Righe spente (3)').click()
+  await page.getByText('Righe spente (4)').click()
   await page.getByRole('switch', { name: 'Mostra Consigli di Due' }).click()
-  await expect(page.getByText('Righe spente (2)')).toBeVisible()
+  await expect(page.getByText('Righe spente (3)')).toBeVisible()
   const after = await names()
   expect(after[0]).toBe('Le mie')
   expect(after).toContain('Consigli di Due')
+
+  // Un gruppo si accende con un tocco solo, film e serie insieme.
+  expect(after.some((name) => name.startsWith('Perché hai guardato'))).toBe(false)
+  await page.getByRole('switch', { name: 'Mostra il gruppo Perché hai guardato' }).click()
+  const group = page.locator('#rows').getByRole('button', { name: /^Perché hai guardato/ })
+  await expect(group).toContainText('1 di 1 righe di film · Recommendr')
+  expect((await names()).filter((name) => name.startsWith('Perché hai guardato'))).toEqual([
+    'Perché hai guardato Coco',
+    'Perché hai guardato Dark',
+  ])
+  // Aperto, mostra le sue righe; si sposta tutto insieme.
+  await group.click()
+  await expect(page.getByRole('button', { name: /^Perché hai guardato Coco/ })).toBeVisible()
+  const place = async () => (await names()).indexOf('Perché hai guardato Coco')
+  const before = await place()
+  await page.getByRole('button', { name: 'Sposta su il gruppo' }).click()
+  await expect.poll(place).toBeLessThan(before)
 
   await page.reload()
   await expect(page.locator('details[open]')).toHaveCount(0)
